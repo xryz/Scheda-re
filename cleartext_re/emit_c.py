@@ -1,16 +1,94 @@
-"""C emitter — declared, not implemented.
+"""Emit C from the rebased IR — the verification backend.
 
-Third in the order, and the one that matters for *verification*: a decompiler already speaks
-C, so a C emitter gives a recompile-and-diff harness against the original function (compile
-both, run the same inputs, compare return/calls/memory — the zword replay pattern).
+Every reimplementation is compiled next to the original and run on the same inputs
+(diff_harness.py); the original function is the oracle.
 
-Nothing here yet; the IR's Raw nodes are the reason this emitter will be the strictest:
+Types are emitted as fixed-width C types (`int32_t`, `uint32_t`, `double` …) rather
+than as `int`, so the width the IR carries is the width C compiles. RERaw refuses:
 a construct the front-end could not lift must become a diagnostic, not a cast.
 """
 from __future__ import annotations
 
-from .ir import REFunction as Function
+from .ir import (
+    RECall, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
+    UnsafeConstruct,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
+)
+
+_CTYPE = {
+    "int8": "int8_t", "int16": "int16_t", "int32": "int32_t", "int64": "int64_t",
+    "uint8": "uint8_t", "uint16": "uint16_t", "uint32": "uint32_t", "uint64": "uint64_t",
+    "float32": "float", "float64": "double",
+    "bool": "_Bool", "void": "void",
+}
 
 
-def emit(fn: Function) -> str:
-    raise NotImplementedError("c emitter not yet implemented — the verification backend")
+def ctype(resolved: str) -> str:
+    if resolved in _CTYPE:
+        return _CTYPE[resolved]
+    raise UnsafeConstruct(f"no C type for IR type {resolved!r}")
+
+
+class _Emitter:
+    def __init__(self, fn: IRFunction):
+        self.fn = fn
+        self.return_type = getattr(fn, "return_type", "int32")
+
+    def expr(self, e) -> str:
+        if isinstance(e, IRInteger):
+            return str(e.value)
+        if isinstance(e, IRFloat):
+            return repr(e.value)
+        if isinstance(e, IRBoolean):
+            return "1" if e.value else "0"
+        if isinstance(e, (REReference, IRReference)):
+            return e.name
+        if isinstance(e, RERaw):
+            raise UnsafeConstruct(e.why)
+        if isinstance(e, RECall):
+            return f"{e.name}({', '.join(self.expr(a) for a in e.args)})"
+        if isinstance(e, REUnary):
+            return f"({e.operator}{self.expr(e.operand)})"
+        if isinstance(e, (IRBinary, REBinary)):
+            return f"({self.expr(e.left)} {e.operator} {self.expr(e.right)})"
+        raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
+
+    def block(self, body: list, ind: int) -> list[str]:
+        pad = "    " * ind
+        out: list[str] = []
+        for s in body:
+            if isinstance(s, IRReturn):
+                if s.expression is None:
+                    out.append(f"{pad}return;")
+                else:
+                    out.append(f"{pad}return {self.expr(s.expression)};")
+            elif isinstance(s, REAssign):
+                if s.type is not None:
+                    out.append(f"{pad}{ctype(s.type.resolved_type)} {s.name} = {self.expr(s.value)};")
+                else:
+                    out.append(f"{pad}{s.name} = {self.expr(s.value)};")
+            elif isinstance(s, IRIf):
+                out.append(f"{pad}if ({self.expr(s.condition)}) {{")
+                out += self.block(s.then_body, ind + 1)
+                out.append(f"{pad}}}")
+                if s.otherwise_body:
+                    out.append(f"{pad}else {{")
+                    out += self.block(s.otherwise_body, ind + 1)
+                    out.append(f"{pad}}}")
+            elif isinstance(s, REWhile):
+                out.append(f"{pad}while ({self.expr(s.condition)}) {{")
+                out += self.block(s.body, ind + 1)
+                out.append(f"{pad}}}")
+            else:
+                raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
+        return out
+
+    def emit(self) -> str:
+        params = ", ".join(f"{ctype(p.type_name)} {p.name}" for p in self.fn.parameters)
+        head = f"{ctype(self.return_type)} {self.fn.symbol_name}({params}) {{"
+        body = self.block(self.fn.body, 1)
+        return "\n".join(["#include <stdint.h>", "", head] + body + ["}", ""])
+
+
+def emit(fn: IRFunction) -> str:
+    return _Emitter(fn).emit()

@@ -40,8 +40,21 @@ explicit **raw** escape — either the emitter emits an unsafe construct (`@intC
 
 ## Status
 
-Skeleton + one vertical slice (C subset → IR → Python). Zig and C emitters are declared and raise
+Skeleton + one vertical slice (C subset → IR → Python). Zig emitter is declared and raises
 `NotImplementedError` with the intended mapping noted; no binary front-end yet.
+
+**C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
+`diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same
+inputs for both and compares stdout + exit code. Original is the oracle:
+
+```
+python3 diff_harness.py examples/add.c examples/div.c examples/mod.c examples/wrapu.c \
+    examples/bits.c examples/logic.c examples/ifelse.c
+# 60/60 equal each on add, div, mod, bits, logic; 15/15 wrapu; 19/19 ifelse (harness exit 0)
+# fact.c: 10/19 equal, 0 mismatch, 9 timeout-skipped (large n loops forever)
+```
+
+21 tests green (`python3 -m unittest discover -s tests`), including the differential harness.
 
 ## Rebased on the ClearText core IR (2026-12-16)
 
