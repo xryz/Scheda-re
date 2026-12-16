@@ -15,7 +15,7 @@ Until that exists, asking for it raises rather than emitting something approxima
 """
 from __future__ import annotations
 
-from .ir import Function
+from .ir import REFunction as Function
 
 
 def emit(fn: Function) -> str:

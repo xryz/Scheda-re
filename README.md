@@ -42,3 +42,26 @@ explicit **raw** escape — either the emitter emits an unsafe construct (`@intC
 
 Skeleton + one vertical slice (C subset → IR → Python). Zig and C emitters are declared and raise
 `NotImplementedError` with the intended mapping noted; no binary front-end yet.
+
+## Rebased on the ClearText core IR (2026-12-16)
+
+The IR is no longer a lookalike: it is the core's `cleartext.ir` envelope, extended only where the
+core cannot carry the construct faithfully. The core checkout is read from `$CLEARTEXT_CORE_SRC`
+or `/opt/cleartext-core/src` (Forgejo `forgejo_admin/cleartext` @ `96c7136`), imported never edited.
+
+- **Imported from the core**: `IRNode` (every node has `span` + `node_id`), `SourceSpan`,
+  `IRFunction`, `IRParameter`, `IRReturn`, `IRIf`, `IRInteger`, `IRFloat`, `IRBoolean`,
+  `IRReference`, `IRBinary` (only for operators whose meaning is the same), and the
+  `{"kind","node_id","span"}` serialization envelope (`serialize_function`).
+- **RE extension nodes** (`REAssign` declared width, `REWhile`, `REBinary`, `REUnary`, `RECall`,
+  `REReference`, `RERaw`, `REFunction` declared return type): what the core IR has no node for —
+  widths (core `integer` does not wrap), `% & | ^ << >> != <= >= && ||`, `While` (core loops are
+  `Repeat` over an iterable), typed return stores, and `Raw`.
+- **C semantics kept in the Python emitter**: integer `/` truncates toward zero, `%` keeps the
+  dividend's sign, logical operators yield int 0/1, comparisons yield int 0/1, and every
+  width-bearing operation wraps to its type.
+
+```
+python3 -m unittest discover -s tests -v     # 16 tests
+python3 -m cleartext_re.cli from-c examples/fact.c --emit python
+```

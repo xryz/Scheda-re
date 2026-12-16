@@ -1,46 +1,132 @@
-"""Tiny C front-end for the vertical slice.
+"""Tiny C front-end for the vertical slice, lowering into the core-envelope IR.
 
 Recognises a small, honest subset: one function, scalar parameters and locals, integer and
 float literals, + - * / % & | ^ << >> and comparisons, unary - ! ~, parentheses, calls,
 if/else, while, return. Anything else raises ParseError rather than being approximated —
 an RE front-end that quietly drops a construct is worse than one that refuses.
+
+Every node carries a SourceSpan (line, column, length) from the token that starts it, and a
+node_id in the core's scheme (`ir:<kind>:<line>:<col>:<len>:<n>`), because the rebased IR is
+the core's `IRNode` envelope. Expression types are computed with C's usual arithmetic
+conversions and stored on the node as `resolved_type` (`int32`, `uint32`, `float64` …).
 """
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
+from dataclasses import dataclass
 
-from .ir import (Assign, BinOp, Call, Const, Function, If, Raw, Return, Stmt, Type,
-                 UnOp, Var, While, C_TYPES)
+from .ir import (
+    CORE_BINARY_OPS, C_TYPES, RECall, REAssign, REBinary, REReference, RERaw, REFunction,
+    REUnary, REWhile, Type, UNKNOWN_SPAN, assign_node_ids,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRReturn,
+    SourceSpan,
+)
 
 
 class ParseError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class Tok:
+    text: str
+    start: int
+
+
 _TOKEN = re.compile(r"""
     (?P<ws>\s+)
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d+|\d+)
   | (?P<ident>[A-Za-z_][A-Za-z_0-9]*)
-  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;(){}\[\].])
+  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;(){}\[\]])
 """, re.X)
 
 
-def tokenize(text: str) -> list[str]:
-    out, i = [], 0
+def tokenize(text: str) -> list[Tok]:
+    out: list[Tok] = []
+    i = 0
     while i < len(text):
         m = _TOKEN.match(text, i)
         if not m:
             raise ParseError(f"cannot tokenize at {text[i:i+12]!r}")
-        i = m.end()
         if m.lastgroup != "ws":
-            out.append(m.group())
+            out.append(Tok(m.group(), m.start()))
+        i = m.end()
     return out
 
 
+# --------------------------------------- C usual arithmetic conversions (simplified)
+
+_INT32 = Type("int32", 32)
+_BOOL = Type("bool", 1)
+
+_KNOWN_TYPES = {
+    "int8": Type("int8", 8), "uint8": Type("uint8", 8),
+    "int16": Type("int16", 16), "uint16": Type("uint16", 16),
+    "int32": Type("int32", 32), "uint32": Type("uint32", 32),
+    "int64": Type("int64", 64), "uint64": Type("uint64", 64),
+    "float32": Type("float32", 32), "float64": Type("float64", 64),
+}
+
+
+def _is_int(ty: Type) -> bool:
+    return ty.bits > 0 and not ty.is_float and ty.name != "bool"
+
+
+def promote(a: Type, b: Type) -> Type:
+    """C usual arithmetic conversions for the two operand types (no rank subtleties)."""
+    if a.is_float or b.is_float:
+        return Type("float64", 64) if "float64" in (a.name, b.name) else Type("float32", 32)
+    aw = a.bits or 32
+    bw = b.bits or 32
+    sa = a.signed or a.name == "bool"   # bool promotes to a signed int in C
+    sb = b.signed or b.name == "bool"
+    if aw == bw:
+        return Type("int%d" % aw, aw) if (sa and sb) else Type("uint%d" % aw, aw)
+    if aw > bw:
+        return a if sa else Type("uint%d" % aw, aw)
+    return b if sb else Type("uint%d" % bw, bw)
+
+
+def _zero(ty: Type, span: SourceSpan):
+    if ty.name == "bool":
+        return IRBoolean(span=span, node_id="", value=False, resolved_type="boolean")
+    if ty.is_float:
+        return IRFloat(span=span, node_id="", value=0.0, resolved_type=ty.resolved_type)
+    if _is_int(ty):
+        return IRInteger(span=span, node_id="", value=0, resolved_type=ty.resolved_type)
+    return RERaw(span=span, node_id="", why=f"no zero literal for type {ty.name}")
+
+
+def _rt(expr) -> Type:
+    """Expression type recovered from its resolved_type string (unknown → int32)."""
+    resolved = getattr(expr, "resolved_type", "int32")
+    if resolved == "boolean":
+        return _BOOL
+    return _KNOWN_TYPES.get(resolved, _INT32)
+
+
 class P:
-    def __init__(self, toks: list[str]):
-        self.t = toks
+    def __init__(self, src: str, toks: list[Tok]):
+        self.src = src
+        self.tokens = toks
+        self.t = [tok.text for tok in toks]
         self.i = 0
+        self.types: dict[str, Type] = {}
+        self._line_starts = [0]
+        for idx, ch in enumerate(src):
+            if ch == "\n":
+                self._line_starts.append(idx + 1)
+
+    # ---- positions
+    def span(self, i: int | None = None) -> SourceSpan:
+        i = self.i if i is None else i
+        if i < 0 or i >= len(self.tokens):
+            return UNKNOWN_SPAN
+        tok = self.tokens[i]
+        line = bisect_right(self._line_starts, tok.start)
+        col = tok.start - self._line_starts[line - 1] + 1
+        return SourceSpan(line=line, column=col, length=len(tok.text))
 
     def peek(self, k: int = 0) -> str:
         return self.t[self.i + k] if self.i + k < len(self.t) else ""
@@ -76,40 +162,71 @@ class P:
         return C_TYPES[key]
 
     # ---- expressions
-    def expr(self) -> Expr:
+    def expr(self):
         return self.binary(0)
 
     PREC = {"||": 1, "&&": 2, "|": 3, "^": 4, "&": 5, "==": 6, "!=": 6,
             "<": 7, ">": 7, "<=": 7, ">=": 7, "<<": 8, ">>": 8,
             "+": 9, "-": 9, "*": 10, "/": 10, "%": 10}
 
-    def binary(self, min_prec: int) -> Expr:
+    def binary(self, min_prec: int):
         left = self.unary()
         while True:
             op = self.peek()
             if op not in self.PREC or self.PREC[op] < min_prec:
                 return left
+            op_span = self.span()
             self.take()
             right = self.binary(self.PREC[op] + 1)
-            left = BinOp(op, left, right)
+            left = self.make_binary(op, left, right, op_span)
 
-    def unary(self) -> Expr:
+    def make_binary(self, op: str, left, right, span: SourceSpan):
+        lt, rt = _rt(left), _rt(right)
+        if op in ("==", "!=", "<", "<=", ">", ">="):
+            resolved = "boolean"
+        elif op in ("&&", "||"):
+            resolved = "int32"      # C: logical operators yield int 0/1
+        elif op in ("+", "-", "*", "/", "%", "&", "|", "^"):
+            resolved = promote(lt, rt).resolved_type
+        elif op in ("<<", ">>"):
+            resolved = promote(lt, _INT32).resolved_type   # promoted left operand
+        else:
+            raise ParseError(f"unsupported operator {op!r}")
+        if op in CORE_BINARY_OPS:
+            return IRBinary(span=span, node_id="", left=left, operator=op,
+                            right=right, resolved_type=resolved)
+        return REBinary(span=span, node_id="", left=left, operator=op,
+                        right=right, resolved_type=resolved)
+
+    def unary(self):
         tok = self.peek()
         if tok in ("-", "!", "~"):
+            sp = self.span()
             self.take()
-            return UnOp(tok, self.unary())
+            operand = self.unary()
+            if tok == "!":
+                resolved = "int32"
+            elif tok == "~":
+                resolved = promote(_rt(operand), _INT32).resolved_type
+            else:
+                resolved = _rt(operand).resolved_type
+            return REUnary(span=sp, node_id="", operator=tok, operand=operand,
+                           resolved_type=resolved)
         return self.primary()
 
-    def primary(self) -> Expr:
+    def primary(self):
+        sp = self.span()
         tok = self.take()
         if tok == "(":
             e = self.expr()
             self.take(")")
             return e
         if re.match(r"^(0[xX][0-9a-fA-F]+|\d+\.\d+|\d+)$", tok):
-            val = int(tok, 0) if not tok.startswith(tok[0] + ".") and "." not in tok else float(tok)
-            ty = Type("float64", 64) if isinstance(val, float) else Type("int32", 32)
-            return Const(val, ty)
+            if "." in tok:
+                return IRFloat(span=sp, node_id="", value=float(tok),
+                               resolved_type="float64")
+            return IRInteger(span=sp, node_id="", value=int(tok, 0),
+                             resolved_type="int32")
         if re.match(r"^[A-Za-z_]", tok):
             if self.peek() == "(":
                 self.take("(")
@@ -120,89 +237,124 @@ class P:
                         self.take(",")
                         args.append(self.expr())
                 self.take(")")
-                return Call(tok, args)
-            return Var(tok)
+                return RECall(span=sp, node_id="", name=tok, args=args,
+                              resolved_type="unknown")
+            ty = self.types.get(tok)
+            return REReference(span=sp, node_id="", name=tok,
+                               resolved_type=ty.resolved_type if ty else "unknown")
         raise ParseError(f"unexpected token {tok!r} in expression")
 
 
-def parse_function(src: str) -> Function:
-    p = P(tokenize(src))
+def parse_function(src: str) -> REFunction:
+    p = P(src, tokenize(src))
+    sp = p.span()
     ret = p.parse_type()
     name = p.take()
     p.take("(")
-    params: list[tuple[str, Type]] = []
+    params: list[IRParameter] = []
+    ptypes: dict[str, Type] = {}
     if p.peek() != ")":
         while True:
             if p.peek() == "void" and p.peek(1) == ")":
                 p.take()
                 break
+            pspan = p.span()
             ty = p.parse_type()
             pname = p.take()
-            params.append((pname, ty))
+            params.append(IRParameter(span=pspan, node_id="", name=pname,
+                                      type_name=ty.resolved_type))
+            ptypes[pname] = ty
             if p.peek() == ",":
                 p.take()
                 continue
             break
     p.take(")")
+    p.types = ptypes
     p.take("{")
     body = stmts(p, until="}")
     p.take("}")
-    return Function(name, params, ret, body)
+    fn = REFunction(
+        span=sp,
+        node_id="",
+        source_name=name,
+        symbol_name=name,
+        function_id=f"re:{name}",
+        parameters=params,
+        body=body,
+        return_type=ret.resolved_type,
+    )
+    return assign_node_ids(fn)
 
 
-def stmts(p: P, until: str = "}") -> list[Stmt]:
-    out: list[Stmt] = []
+def stmts(p: P, until: str = "}") -> list:
+    out = []
     while p.peek() and p.peek() != until:
         out.append(statement(p))
     return out
 
 
-def statement(p: P) -> Stmt:
+def statement(p: P):
+    sp = p.span()
     tok = p.peek()
     if tok == "return":
         p.take()
         if p.peek() == ";":
             p.take(";")
-            return Return(None)
+            # C `return;` carries no value. The core IRReturn annotation has no None; an
+            # explicit None is the "no expression" state and emit_python writes `return None`.
+            return IRReturn(span=sp, node_id="", expression=None)
         e = p.expr()
         p.take(";")
-        return Return(e)
+        return IRReturn(span=sp, node_id="", expression=e)
     if tok == "if":
-        p.take(); p.take("(")
-        cond = p.expr(); p.take(")")
+        p.take()
+        p.take("(")
+        cond = p.expr()
+        p.take(")")
         then = block_or_stmt(p)
-        other: list[Stmt] = []
+        other: list = []
         if p.peek() == "else":
             p.take()
             other = block_or_stmt(p)
-        return If(cond, then, other)
+        return IRIf(span=sp, node_id="", condition=cond, then_body=then,
+                    otherwise_body=other)
     if tok == "while":
-        p.take(); p.take("(")
-        cond = p.expr(); p.take(")")
-        return While(cond, block_or_stmt(p))
+        p.take()
+        p.take("(")
+        cond = p.expr()
+        p.take(")")
+        return REWhile(span=sp, node_id="", condition=cond, body=block_or_stmt(p))
     if tok == "{":
         p.take()
         body = stmts(p, until="}")
         p.take("}")
-        return If(Const(1, Type("int32", 32)), body)   # block, kept simple
+        # A bare block kept as an always-true If, as before, with a typed int32 literal.
+        always = IRInteger(span=sp, node_id="", value=1, resolved_type="int32")
+        return IRIf(span=sp, node_id="", condition=always, then_body=body,
+                    otherwise_body=[])
     if p.is_type_start():
         ty = p.parse_type()
         name = p.take()
-        val: Expr | None = None
+        val = None
         if p.peek() == "=":
             p.take()
             val = p.expr()
         p.take(";")
-        return Assign(name, val if val is not None else Const(0, ty), ty)
+        p.types[name] = ty
+        return REAssign(span=sp, node_id="", name=name,
+                        value=val if val is not None else _zero(ty, sp), type=ty)
     # assignment or expression statement
     if re.match(r"^[A-Za-z_]", tok) and p.peek(1) == "=":
-        name = p.take(); p.take("=")
-        e = p.expr(); p.take(";")
-        return Assign(name, e)
+        name = p.take()
+        p.take("=")
+        e = p.expr()
+        p.take(";")
+        return REAssign(span=sp, node_id="", name=name, value=e,
+                        type=p.types.get(name))
     raise ParseError(f"unsupported statement starting at {tok!r}")
 
 
-def block_or_stmt(p: P) -> list[Stmt]:
+def block_or_stmt(p: P) -> list:
     if p.peek() == "{":
         p.take()
         body = stmts(p, until="}")

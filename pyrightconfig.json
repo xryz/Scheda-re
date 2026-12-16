@@ -1,0 +1,4 @@
+{
+  "extraPaths": ["/opt/cleartext-core/src"],
+  "pythonVersion": "3.11"
+}

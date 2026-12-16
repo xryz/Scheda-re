@@ -1,24 +1,41 @@
-"""Emit a clear-text-shaped Python function from the IR.
+"""Emit Python from the rebased (core-envelope) IR.
 
-Widths are carried, not discarded: arithmetic on a 32-bit int is masked to 32 bits and
+Widths are carried, not discarded: arithmetic on a 32-bit int is wrapped to 32 bits and
 signed values are re-interpreted, because a reimplementation that lets Python widen to
 arbitrary precision is a different program from the one being reverse-engineered.
+
+C semantics the core's Python mapping would otherwise silently change, handled explicitly:
+
+  * `/` on integers truncates toward zero (C), not floor division (Python) — `_cdiv`;
+  * `%` keeps the sign of the dividend (C99), not of the divisor (Python) — `_crem`;
+  * comparisons, `&&`, `||` and `!` produce int 0/1, not Python bools;
+  * `&`, `|`, `^`, `~`, `<<`, `>>` are wrapped to the operand's width so negative values
+    behave as two's complement of that width (signed `<<` overflow is UB in C; it wraps
+    here and that is stated, not hidden).
 """
 from __future__ import annotations
 
-from .ir import Assign, BinOp, Call, Const, Function, If, Raw, Return, Stmt, UnsafeConstruct, UnOp, Var, While
+from .ir import (
+    RECall, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
+    Type, UnsafeConstruct, type_from_resolved,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
+)
+
+_HELPERS = {
+    "cdiv": (
+        "def _cdiv(a, b):\n"
+        "    q = abs(a) // abs(b)\n"
+        "    return -q if (a < 0) != (b < 0) else q\n"
+    ),
+    "crem": (
+        "def _crem(a, b):\n"
+        "    return a - _cdiv(a, b) * b\n"
+    ),
+}
 
 
-def _mask(ty) -> str | None:
-    if ty is None or ty.bits == 0 or ty.name.startswith("float"):
-        return None
-    if ty.signed:
-        return f"(-{2 ** (ty.bits - 1)} <= {{v}} < {2 ** (ty.bits - 1)})"
-    return f"(0 <= {{v}} < {2 ** ty.bits})"
-
-
-def _wrap(expr: str, ty) -> str:
-    if ty is None or ty.bits == 0 or ty.name.startswith("float"):
+def _wrap(expr: str, ty: Type | None) -> str:
+    if ty is None or ty.bits == 0 or ty.is_float or ty.name == "bool":
         return expr
     if ty.signed:
         half = 2 ** (ty.bits - 1)
@@ -26,50 +43,125 @@ def _wrap(expr: str, ty) -> str:
     return f"(({expr}) % {2 ** ty.bits})"
 
 
-def expr(e, types) -> str:
-    if isinstance(e, Const):
-        return repr(e.value)
-    if isinstance(e, Var):
-        return e.name
-    if isinstance(e, BinOp):
-        op = {"&&": "and", "||": "or"}.get(e.op, e.op)
-        return f"({expr(e.left, types)} {op} {expr(e.right, types)})"
-    if isinstance(e, UnOp):
-        return f"({e.op}{expr(e.operand, types)})"
-    if isinstance(e, Call):
-        return f"{e.name}({', '.join(expr(a, types) for a in e.args)})"
-    if isinstance(e, Raw):
-        raise UnsafeConstruct(e.why)
-    raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
+def _ty(node) -> Type | None:
+    return type_from_resolved(getattr(node, "resolved_type", ""))
 
 
-def _stmts(body: list[Stmt], types, ind: int, ret=None) -> list[str]:
-    pad = "    " * ind
-    out: list[str] = []
-    for s in body:
-        if isinstance(s, Return):
-            out.append(f"{pad}return {_wrap(expr(s.value, types), ret) if s.value is not None else 'None'}")
-        elif isinstance(s, Assign):
-            ty = s.type or types.get(s.name)
-            out.append(f"{pad}{s.name} = {_wrap(expr(s.value, types), ty)}")
-            types[s.name] = ty
-        elif isinstance(s, If):
-            out.append(f"{pad}if {expr(s.cond, types)}:")
-            out += _stmts(s.then, types, ind + 1, ret) or [f"{pad}    pass"]
-            if s.otherwise:
-                out.append(f"{pad}else:")
-                out += _stmts(s.otherwise, types, ind + 1, ret)
-        elif isinstance(s, While):
-            out.append(f"{pad}while {expr(s.cond, types)}:")
-            out += _stmts(s.body, types, ind + 1, ret) or [f"{pad}    pass"]
-        else:
-            raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
-    return out
+class _Emitter:
+    def __init__(self, fn: IRFunction):
+        self.fn = fn
+        self.helpers: list[str] = []
+        rtype = getattr(fn, "return_type", None)
+        self.return_type = type_from_resolved(rtype) if rtype else None
+
+    def need(self, name: str) -> None:
+        if name not in self.helpers:
+            self.helpers.append(name)
+
+    # ------------------------------------------------------------------ expressions
+    def expr(self, e) -> str:
+        if isinstance(e, (IRInteger, IRFloat)):
+            return repr(e.value)
+        if isinstance(e, IRBoolean):
+            return "True" if e.value else "False"
+        if isinstance(e, (REReference, IRReference)):
+            return e.name
+        if isinstance(e, RERaw):
+            raise UnsafeConstruct(e.why)
+        if isinstance(e, RECall):
+            return f"{e.name}({', '.join(self.expr(a) for a in e.args)})"
+        if isinstance(e, REUnary):
+            a = self.expr(e.operand)
+            ty = _ty(e)
+            if e.operator == "-":
+                return _wrap(f"(-{a})", ty)
+            if e.operator == "~":
+                return _wrap(f"(~{a})", ty)
+            if e.operator == "!":
+                return f"(1 if not ({a}) else 0)"
+            raise UnsafeConstruct(f"unknown unary operator {e.operator!r}")
+        if isinstance(e, (IRBinary, REBinary)):
+            return self._binary(e)
+        raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
+
+    def _binary(self, e) -> str:
+        a = self.expr(e.left)
+        b = self.expr(e.right)
+        op = e.operator
+        if op in ("==", "!=", "<", "<=", ">", ">="):
+            return f"(1 if ({a} {op} {b}) else 0)"
+        if op == "&&":
+            return f"(1 if (({a}) and ({b})) else 0)"
+        if op == "||":
+            return f"(1 if (({a}) or ({b})) else 0)"
+        ty = _ty(e)
+        if ty is not None and ty.is_float:
+            if op in ("+", "-", "*", "/"):
+                return f"({a} {op} {b})"
+            raise UnsafeConstruct(f"float operator {op!r} is not in the slice")
+        if op == "/":
+            self.need("cdiv")
+            return _wrap(f"_cdiv({a}, {b})", ty)
+        if op == "%":
+            self.need("cdiv")
+            self.need("crem")
+            return _wrap(f"_crem({a}, {b})", ty)
+        if op in ("+", "-", "*", "&", "|", "^", "<<", ">>"):
+            return _wrap(f"({a} {op} {b})", ty)
+        raise UnsafeConstruct(f"unknown binary operator {op!r}")
+
+    # ------------------------------------------------------------------- statements
+    def _store(self, node, target_ty):
+        """Expression string stored through `target_ty`, without a double wrap when the
+        expression already carries exactly that type (arithmetic nodes wrap themselves)."""
+        if isinstance(node, IRInteger) and target_ty is not None and target_ty.bits \
+                and not target_ty.is_float and target_ty.name != "bool":
+            v = node.value
+            lo = -(1 << (target_ty.bits - 1)) if target_ty.signed else 0
+            hi = (1 << (target_ty.bits - 1)) - 1 if target_ty.signed else (1 << target_ty.bits) - 1
+            if lo <= v <= hi:
+                return repr(v)
+        s = self.expr(node)
+        nty = _ty(node)
+        if (nty is not None and target_ty is not None and nty == target_ty
+                and isinstance(node, (IRBinary, REBinary, REUnary))):
+            return s
+        return _wrap(s, target_ty)
+
+    def block(self, body: list, ind: int) -> list[str]:
+        pad = "    " * ind
+        out: list[str] = []
+        for s in body:
+            if isinstance(s, IRReturn):
+                if s.expression is None:
+                    out.append(f"{pad}return None")
+                else:
+                    ty = self.return_type or _ty(s.expression)
+                    out.append(f"{pad}return {self._store(s.expression, ty)}")
+            elif isinstance(s, REAssign):
+                out.append(f"{pad}{s.name} = {self._store(s.value, s.type)}")
+            elif isinstance(s, IRIf):
+                out.append(f"{pad}if {self.expr(s.condition)}:")
+                out += self.block(s.then_body, ind + 1) or [f"{pad}    pass"]
+                if s.otherwise_body:
+                    out.append(f"{pad}else:")
+                    out += self.block(s.otherwise_body, ind + 1)
+            elif isinstance(s, REWhile):
+                out.append(f"{pad}while {self.expr(s.condition)}:")
+                out += self.block(s.body, ind + 1) or [f"{pad}    pass"]
+            else:
+                raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
+        return out
+
+    def emit(self) -> str:
+        args = ", ".join(p.name for p in self.fn.parameters)
+        body = self.block(self.fn.body, 1) or ["    pass"]
+        lines = [f"def {self.fn.symbol_name}({args}):"] + body
+        header: list[str] = []
+        for name in self.helpers:
+            header.append(_HELPERS[name])
+        return "\n".join(header + lines) + "\n"
 
 
-def emit(fn: Function) -> str:
-    types = {name: ty for name, ty in fn.params}
-    args = ", ".join(name for name, _ in fn.params)
-    lines = [f"def {fn.name}({args}):"]
-    lines += _stmts(fn.body, types, 1, fn.ret) or ["    pass"]
-    return "\n".join(lines) + "\n"
+def emit(fn: IRFunction) -> str:
+    return _Emitter(fn).emit()

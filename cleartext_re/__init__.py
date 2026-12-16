@@ -1,10 +1,17 @@
-"""ClearText-RE: lift a decompiled function to a ClearText-shaped IR and emit a reimplementation."""
+"""ClearText-RE: lift a decompiled function to the core's IR envelope, extended for RE,
+and emit a reimplementation."""
 from __future__ import annotations
 
-from .ir import Function, Type, UnsafeConstruct
+from .ir import REFunction, Type, UnsafeConstruct, serialize_function
 from .from_c import parse_function, ParseError
 
-__all__ = ["Function", "Type", "UnsafeConstruct", "parse_function", "ParseError", "emit"]
+# `Function` kept as the short name for the lifted function node (REFunction ⊂ IRFunction).
+Function = REFunction
+
+__all__ = [
+    "Function", "REFunction", "Type", "UnsafeConstruct", "parse_function", "ParseError",
+    "emit", "serialize_function",
+]
 
 _EMITTERS = {}
 

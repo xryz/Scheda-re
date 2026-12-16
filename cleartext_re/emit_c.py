@@ -9,7 +9,7 @@ a construct the front-end could not lift must become a diagnostic, not a cast.
 """
 from __future__ import annotations
 
-from .ir import Function
+from .ir import REFunction as Function
 
 
 def emit(fn: Function) -> str:
