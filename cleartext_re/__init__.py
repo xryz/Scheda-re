@@ -1,0 +1,22 @@
+"""ClearText-RE: lift a decompiled function to a ClearText-shaped IR and emit a reimplementation."""
+from __future__ import annotations
+
+from .ir import Function, Type, UnsafeConstruct
+from .from_c import parse_function, ParseError
+
+__all__ = ["Function", "Type", "UnsafeConstruct", "parse_function", "ParseError", "emit"]
+
+_EMITTERS = {}
+
+
+def emit(fn: Function, target: str) -> str:
+    if target == "python":
+        from . import emit_python
+        return emit_python.emit(fn)
+    if target == "zig":
+        from . import emit_zig
+        return emit_zig.emit(fn)
+    if target == "c":
+        from . import emit_c
+        return emit_c.emit(fn)
+    raise ValueError(f"unknown target {target!r} (python, zig, c)")
