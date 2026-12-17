@@ -11,7 +11,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="cleartext_re")
     p.add_argument("cmd", choices=["from-c", "from-decompiled"])
     p.add_argument("path")
-    p.add_argument("--emit", default="python", choices=["python", "zig", "c"])
+    p.add_argument("--emit", default="python", choices=["ct", "python", "zig", "c"])
     a = p.parse_args(argv)
 
     src = open(a.path).read()

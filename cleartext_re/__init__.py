@@ -26,4 +26,7 @@ def emit(fn: Function, target: str) -> str:
     if target == "c":
         from . import emit_c
         return emit_c.emit(fn)
-    raise ValueError(f"unknown target {target!r} (python, zig, c)")
+    if target == "ct":
+        from . import emit_ct
+        return emit_ct.emit(fn)
+    raise ValueError(f"unknown target {target!r} (ct, python, zig, c)")

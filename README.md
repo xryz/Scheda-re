@@ -113,3 +113,38 @@ or `/opt/cleartext-core/src` (Forgejo `forgejo_admin/cleartext` @ `96c7136`), im
 python3 -m unittest discover -s tests -v     # 16 tests
 python3 -m cleartext_re.cli from-c examples/fact.c --emit python
 ```
+
+
+## Target language: ClearText (`.ct`) — 2026-12-17 re-scope
+
+Principal correction: the extension's output target is **`.ct` source** (ClearText Standard
+dialect), and the extension itself should be written in `.ct` as far as the dialect allows;
+the goal is a central repository of reusable `.ct` solutions.
+
+`emit_ct.py` (target `ct`, also `--emit ct`) emits ClearText from the IR where the dialect can
+say the same thing, and refuses the rest with `UnsafeConstruct`:
+
+- types: signed C integers -> `integer` (ClearText integers are unbounded — the original width is
+  recorded in the provenance record, not expressible in `.ct`); `float64` -> `number`;
+  `boolean`, `string`
+- ops: `+ - *`, `/` only on floats (ClearText `/` is float division), `==` `>` `<` as
+  `is equal to` / `is greater than` / `is less than`
+- statements: `Set x to e.`, `return e.`, `If` / `Otherwise`; `If 1:` synthetic wrappers flattened
+- ClearText requires a top-level `return`, so early returns inside `If` are lowered to a
+  single-exit `Set result to ...` + `return result.`
+- no parentheses in ClearText: precedence is comparison < `+ -` < `* /`, left-assoc; trees that
+  need parentheses in C are hoisted into `Set tmp_N to ...` statements
+- refused: unsigned types, `%`, bitwise, shifts, `&& || !`, `!= <= >=`, integer division, casts,
+  arrays, structs, pointers, `while`/`for`/`do` (only Repeat-for-each exists), `break`/`continue`,
+  ternary, integer conditions
+
+Verification: `diff_harness_ct.py` compiles the emitted `.ct` with the **ClearText core compiler**
+(`cleartext compile --stdout`) and compares the compiled Python against the gcc-built original on
+small inputs (no int32 overflow — ClearText integer is unbounded):
+
+```
+python3 diff_harness_ct.py examples/add.c examples/ifelse.c
+# add.c: 60/60 equal, 0 mismatch; ifelse.c: 12/12 equal, 0 mismatch
+```
+
+58 tests green (5 new in `tests/test_ct_emitter.py`).

@@ -1,0 +1,256 @@
+"""Emit ClearText (.ct, Standard dialect) from the rebased IR — the RE target language.
+
+ClearText is narrower than C, so this emitter *only* writes constructs the dialect can say
+without changing the program, and refuses the rest with `UnsafeConstruct`:
+
+  types   signed C integers (int8..int64) -> `integer` (ClearText integers are unbounded;
+          the original C width is recorded by the caller, not expressible in the source)
+          float64 -> `number`; boolean -> `boolean`; string -> `string`
+  ops     `+ - *` on numbers, `/` only on floats (ClearText `/` is float division),
+          `==`, `>`, `<` (phrases `is equal to`, `is greater than`, `is less than`)
+  stmts   `Set x to e.`, `return e.`, `If c:` / `Otherwise:`
+
+  refused  unsigned or narrow-width-dependent ops, `%`, bitwise, shifts, `&& || !`,
+           `!= <= >=`, integer division, casts, arrays, structs, pointers, `while`/`for`/
+           `do` (ClearText has only Repeat-for-each), `break`/`continue`, ternary, zero-arg calls.
+
+Precedence: ClearText has no parentheses. Its precedence is comparison < `+ -` < `* /`, left
+associative. Where a C tree needs parentheses the emitter hoists the subexpression into a
+`Set tmp_N to ...` statement, so the value order is the C order without a paren.
+
+Synthetic always-true `If 1:` blocks produced by the front-end's lowering (switch, blocks)
+are flattened; every other integer condition is refused because ClearText requires a boolean.
+"""
+from __future__ import annotations
+
+from .ir import (
+    RECall, REAssign, REBinary,
+    REReference, RERaw, REFunction, REUnary,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
+    UnsafeConstruct,
+)
+
+_PHRASE = {
+    "+": " plus ", "-": " minus ", "*": " times ", "/": " divided by ",
+    "==": " is equal to ", ">": " is greater than ", "<": " is less than ",
+}
+_LEVEL = {"==": 0, ">": 0, "<": 0, "+": 1, "-": 1, "*": 2, "/": 2}
+_WORD = __import__("re").compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def ct_name(identifier: str) -> str:
+    """C identifier -> ClearText word phrase (ClearText python_name turns spaces back to _)."""
+    words = identifier.split("_")
+    if all(_WORD.match(w) for w in words):
+        return " ".join(words)
+    return identifier
+
+
+def ct_type(resolved: str) -> str:
+    if resolved in ("int8", "int16", "int32", "int64"):
+        return "integer"
+    if resolved == "float64":
+        return "number"
+    if resolved in ("bool", "boolean"):
+        return "boolean"
+    if resolved == "string":
+        return "string"
+    raise UnsafeConstruct(f"ClearText target cannot carry type {resolved!r}")
+
+
+class _CtEmitter:
+    def __init__(self, fn: IRFunction):
+        self.fn = fn
+        self.out: list[str] = []
+        self._pre: list[str] = []
+        self._indent = 0
+        self._tmp = 0
+
+    # ---------------------------------------------------------------- expressions
+    def _hoist(self, node) -> str:
+        self._tmp += 1
+        name = f"tmp_{self._tmp}"
+        text = self.expr(node, 0)
+        self._pre.append(f"{'  ' * self._indent}Set {name} to {text}.")
+        return name
+
+    def _operand(self, node, need: int) -> str:
+        if isinstance(node, (IRBinary, REBinary)):
+            lvl = _LEVEL.get(node.operator)
+            if lvl is None:
+                raise UnsafeConstruct(f"operator {node.operator!r} is not ClearText")
+            if lvl < need:
+                return self._hoist(node)
+        return self.expr(node, need)
+
+    def expr(self, e, need: int = 0) -> str:
+        if isinstance(e, IRInteger):
+            return str(e.value)
+        if isinstance(e, IRFloat):
+            return repr(e.value)
+        if isinstance(e, IRBoolean):
+            return "true" if e.value else "false"
+        if isinstance(e, (REReference, IRReference)):
+            return e.name
+        if isinstance(e, RERaw):
+            raise UnsafeConstruct(e.why)
+        if isinstance(e, REUnary):
+            raise UnsafeConstruct(f"unary {e.operator!r} has no ClearText form")
+        if isinstance(e, RECall):
+            if not e.args:
+                raise UnsafeConstruct("zero-argument call has no ClearText phrase form")
+            args = " and ".join(self.expr(a, 0) for a in e.args)
+            return f"{ct_name(e.name)} using {args}"
+        if isinstance(e, (IRBinary, REBinary)):
+            op = e.operator
+            if op not in _PHRASE:
+                raise UnsafeConstruct(f"operator {op!r} has no ClearText phrase")
+            lvl = _LEVEL[op]
+            if lvl < need:
+                return self._hoist(e)
+            if op == "/":
+                rt = getattr(e, "resolved_type", "")
+                if not rt.startswith("float"):
+                    raise UnsafeConstruct("integer division: ClearText `/` is float division")
+            left = self._operand(e.left, lvl)
+            right = self._operand(e.right, lvl + 1)
+            return f"{left}{_PHRASE[op]}{right}"
+        raise UnsafeConstruct(f"ClearText target cannot express {type(e).__name__}")
+
+    # ----------------------------------------------------------------- statements
+    def _ensure_boolean_condition(self, cond) -> str:
+        if isinstance(cond, IRBinary) and cond.operator in ("==", ">", "<"):
+            return self.expr(cond, 0)
+        t = getattr(cond, "resolved_type", "")
+        if t in ("boolean", "bool"):
+            return self.expr(cond, 0)
+        raise UnsafeConstruct("ClearText `If` requires a boolean condition")
+
+    def _emit_body(self, body: list, indent: int) -> None:
+        for s in body:
+            self.emit_stmt(s, indent)
+
+    def emit_stmt(self, s, indent: int) -> None:
+        pad = "  " * indent
+        self._indent = indent
+        self._pre = []
+        if isinstance(s, IRIf):
+            if isinstance(s.condition, IRInteger) and s.condition.value == 1:
+                # synthetic always-true wrapper from the front-end (switch/block lowering)
+                self._emit_body(s.then_body, indent)
+                return
+            cond = self._ensure_boolean_condition(s.condition)
+            self.out.extend(self._pre)
+            self.out.append(f"{pad}If {cond}:")
+            if s.then_body:
+                self._emit_body(s.then_body, indent + 1)
+            else:
+                raise UnsafeConstruct("empty If body has no ClearText form")
+            if s.otherwise_body:
+                self.out.append(f"{pad}Otherwise:")
+                self._emit_body(s.otherwise_body, indent + 1)
+            return
+        if isinstance(s, IRReturn):
+            if s.expression is None:
+                raise UnsafeConstruct("`return;` has no ClearText form (return needs a value)")
+            val = self.expr(s.expression, 0)
+            self.out.extend(self._pre)
+            self.out.append(f"{pad}return {val}.")
+            return
+        if isinstance(s, REAssign):
+            val = self.expr(s.value, 0)
+            self.out.extend(self._pre)
+            self.out.append(f"{pad}Set {s.name} to {val}.")
+            return
+        raise UnsafeConstruct(f"ClearText target cannot express statement {type(s).__name__}")
+
+    # ------------------------------------------------- single-exit normalisation
+    # ClearText requires a top-level `return` in every function body, so early returns
+    # inside If branches are lowered to `Set result to ...` with one final `return result.`.
+    def _has_return(self, stmts) -> bool:
+        for s in stmts:
+            if isinstance(s, IRReturn):
+                return True
+            if isinstance(s, IRIf):
+                if self._has_return(s.then_body) or self._has_return(s.otherwise_body):
+                    return True
+        return False
+
+    def _terminates(self, stmts) -> bool:
+        for s in stmts:
+            if isinstance(s, IRReturn):
+                return True
+            if isinstance(s, IRIf):
+                if isinstance(s.condition, IRInteger) and s.condition.value == 1:
+                    if self._terminates(s.then_body):
+                        return True
+                elif (self._terminates(s.then_body)
+                      and s.otherwise_body and self._terminates(s.otherwise_body)):
+                    return True
+        return False
+
+    def _emit_tail(self, stmts, indent: int) -> bool:
+        """Emit statements assigning `result`; True if some path falls off the end."""
+        pad = "  " * indent
+        for i, s in enumerate(stmts):
+            if isinstance(s, IRReturn):
+                if s.expression is None:
+                    raise UnsafeConstruct("`return;` has no ClearText form (return needs a value)")
+                self._indent, self._pre = indent, []
+                val = self.expr(s.expression, 0)
+                self.out.extend(self._pre)
+                self.out.append(f"{pad}Set result to {val}.")
+                return False
+            if isinstance(s, IRIf):
+                if isinstance(s.condition, IRInteger) and s.condition.value == 1:
+                    if not self._emit_tail(s.then_body, indent):
+                        return False
+                    continue
+                has = self._has_return(s.then_body) or self._has_return(s.otherwise_body)
+                if not has:
+                    self.emit_stmt(s, indent)
+                    continue
+                if not self._terminates(s.then_body):
+                    raise UnsafeConstruct(
+                        "If whose branch returns on some paths only has no single-exit ClearText form")
+                rest = list(stmts[i + 1:])
+                combined = list(s.otherwise_body) + rest
+                if combined and not self._terminates(combined):
+                    raise UnsafeConstruct(
+                        "If whose fallthrough continues after a returning branch has no "
+                        "single-exit ClearText form")
+                self._indent, self._pre = indent, []
+                cond = self._ensure_boolean_condition(s.condition)
+                self.out.extend(self._pre)
+                self.out.append(f"{pad}If {cond}:")
+                self._emit_tail(s.then_body, indent + 1)
+                if combined:
+                    self.out.append(f"{pad}Otherwise:")
+                    self._emit_tail(combined, indent + 1)
+                return False
+            self.emit_stmt(s, indent)
+        return True
+
+    # --------------------------------------------------------------------- emit
+    def emit(self) -> str:
+        for p in self.fn.parameters:
+            ct_type(p.type_name)          # validate every parameter type up front
+        ct_type(getattr(self.fn, "return_type", "int32"))
+        self.out = ["using core.", "", f"To {ct_name(self.fn.source_name)}:"]
+        for p in self.fn.parameters:
+            self.out.append(f"  expect {p.name} as {ct_type(p.type_name)}.")
+        if self._has_return(self.fn.body) and any(
+                isinstance(s, IRIf) for s in self.fn.body):
+            init = {"integer": "0", "number": "0.0", "boolean": "false", "string": '""'}
+            self.out.append(f"  Set result to {init[ct_type(getattr(self.fn, 'return_type', 'int32'))]}.")
+            if self._emit_tail(self.fn.body, 1):
+                raise UnsafeConstruct("function can fall off the end without returning")
+            self.out.append("  return result.")
+        else:
+            for s in self.fn.body:
+                self.emit_stmt(s, 1)
+        return "\n".join(self.out) + "\n"
+
+
+def emit(fn: IRFunction) -> str:
+    return _CtEmitter(fn).emit()
