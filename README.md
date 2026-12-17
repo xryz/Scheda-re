@@ -352,3 +352,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `<name>.ct` with `write text to file`. Compiled by the core compiler and run with python3;
   output byte-identical to Python `emit_ct.emit` on add.c / ifelse.c / switch.c, and the emitted
   `.ct` compiles. Test `test_ct_cli_end_to_end`; 69 tests green.
+
+
+## `.ct` port: Python backend expression emitter (2026-12-17)
+
+- `ct_port/emit_py_expr.ct` — `emit_python` expression emitter in ClearText over the sexpr AST:
+  literals, refs, calls, unary `- ~ !`, casts (float/bool/int rules), binaries with C semantics
+  (`_cdiv`/`_crem` helper flags in a state map, `_wrap` to the operand width for signed/unsigned
+  ints, comparisons/`&&`/`||` as int 0/1, float ops). Pointer binaries and other unported nodes
+  refused. `check_emit_py_expr`: **30 matched, 6 unported, 0 mismatches** against Python
+  `emit_python._Emitter.expr`.

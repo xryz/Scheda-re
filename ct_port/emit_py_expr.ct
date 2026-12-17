@@ -1,0 +1,361 @@
+using core.
+using reverse.
+
+Export emit py expr text.
+
+To py bits of:
+  expect ty as string.
+  If ty is equal to "int8":
+    return 8.
+  If ty is equal to "uint8":
+    return 8.
+  If ty is equal to "int16":
+    return 16.
+  If ty is equal to "uint16":
+    return 16.
+  If ty is equal to "int32":
+    return 32.
+  If ty is equal to "uint32":
+    return 32.
+  If ty is equal to "int64":
+    return 64.
+  If ty is equal to "uint64":
+    return 64.
+  return 0.
+
+To py half text:
+  expect bits as number.
+  If bits is equal to 8:
+    return "128".
+  If bits is equal to 16:
+    return "32768".
+  If bits is equal to 32:
+    return "2147483648".
+  return "9223372036854775808".
+
+To py full text:
+  expect bits as number.
+  If bits is equal to 8:
+    return "256".
+  If bits is equal to 16:
+    return "65536".
+  If bits is equal to 32:
+    return "4294967296".
+  return "18446744073709551616".
+
+To py wrap:
+  expect expr as string.
+  expect ty as string.
+  Set empty_ty to ty is equal to "".
+  If empty_ty:
+    return expr.
+  Set is_bool to ty is equal to "boolean".
+  Set is_bool2 to ty is equal to "bool".
+  Set skip_bool to either using is_bool and is_bool2.
+  If skip_bool:
+    return expr.
+  Set head5 to slice of using ty and 0 and 5.
+  Set is_float to head5 is equal to "float".
+  If is_float:
+    return expr.
+  Set has_arr to text contains using ty and "[".
+  If has_arr:
+    return expr.
+  Set head7 to slice of using ty and 0 and 7.
+  Set is_struct to head7 is equal to "struct ".
+  If is_struct:
+    return expr.
+  Set n to length of using ty.
+  Set n1 to n minus 1.
+  Set last to slice of using ty and n1 and n.
+  Set is_ptr to last is equal to "*".
+  If is_ptr:
+    return expr.
+  Set bits to py bits of using ty.
+  Set zero_bits to bits is equal to 0.
+  If zero_bits:
+    return expr.
+  Set full to py full text using bits.
+  Set head3 to slice of using ty and 0 and 3.
+  Set signed to head3 is equal to "int".
+  If negate using signed:
+    Set pre to text together using "((" and expr.
+    Set mid to text together using pre and ") % ".
+    Set mid2 to text together using mid and full.
+    return text together using mid2 and ")".
+  Set half to py half text using bits.
+  Set a to text together using "(((" and expr.
+  Set b to text together using a and ") + ".
+  Set c to text together using b and half.
+  Set d to text together using c and ") % ".
+  Set e to text together using d and full.
+  Set f to text together using e and " - ".
+  Set g to text together using f and half.
+  return text together using g and ")".
+
+To py compare op:
+  expect op as string.
+  If op is equal to "==":
+    return true.
+  If op is equal to "!=":
+    return true.
+  If op is equal to "<":
+    return true.
+  If op is equal to "<=":
+    return true.
+  If op is equal to ">":
+    return true.
+  return op is equal to ">=".
+
+To py binary:
+  expect op as string.
+  expect a as string.
+  expect b as string.
+  expect ty as string.
+  expect state as object.
+  Set cmp to py compare op using op.
+  If cmp:
+    Set l to text together using "(1 if (" and a.
+    Set l2 to text together using l and " ".
+    Set l3 to text together using l2 and op.
+    Set l4 to text together using l3 and " ".
+    Set l5 to text together using l4 and b.
+    return text together using l5 and ") else 0)".
+  Set is_and to op is equal to "&&".
+  If is_and:
+    Set l to text together using "(1 if ((" and a.
+    Set l2 to text together using l and ") and (".
+    Set l3 to text together using l2 and b.
+    return text together using l3 and ")) else 0)".
+  Set is_or to op is equal to "||".
+  If is_or:
+    Set l to text together using "(1 if ((" and a.
+    Set l2 to text together using l and ") or (".
+    Set l3 to text together using l2 and b.
+    return text together using l3 and ")) else 0)".
+  Set head5 to slice of using ty and 0 and 5.
+  Set is_float to head5 is equal to "float".
+  If is_float:
+    Set l to text together using "(" and a.
+    Set l2 to text together using l and " ".
+    Set l3 to text together using l2 and op.
+    Set l4 to text together using l3 and " ".
+    Set l5 to text together using l4 and b.
+    return text together using l5 and ")".
+  Set is_div to op is equal to "/".
+  If is_div:
+    Set marked to map put using state and "cdiv" and 1.
+    Set inner to text together using "_cdiv(" and a.
+    Set inner2 to text together using inner and ", ".
+    Set inner3 to text together using inner2 and b.
+    Set call_text to text together using inner3 and ")".
+    return py wrap using call_text and ty.
+  Set is_mod to op is equal to "%".
+  If is_mod:
+    Set marked1 to map put using state and "cdiv" and 1.
+    Set marked2 to map put using state and "crem" and 1.
+    Set inner to text together using "_crem(" and a.
+    Set inner2 to text together using inner and ", ".
+    Set inner3 to text together using inner2 and b.
+    Set call_text to text together using inner3 and ")".
+    return py wrap using call_text and ty.
+  Set is_ok to false.
+  If op is equal to "+":
+    Set is_ok to true.
+  If op is equal to "-":
+    Set is_ok to true.
+  If op is equal to "*":
+    Set is_ok to true.
+  If op is equal to "&":
+    Set is_ok to true.
+  If op is equal to "|":
+    Set is_ok to true.
+  If op is equal to "^":
+    Set is_ok to true.
+  If op is equal to "<<":
+    Set is_ok to true.
+  If op is equal to ">>":
+    Set is_ok to true.
+  If negate using is_ok:
+    Set dead to halt using "unknown binary operator".
+  Set l to text together using "(" and a.
+  Set l2 to text together using l and " ".
+  Set l3 to text together using l2 and op.
+  Set l4 to text together using l3 and " ".
+  Set l5 to text together using l4 and b.
+  Set expr_text to text together using l5 and ")".
+  return py wrap using expr_text and ty.
+
+To emit py node from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  Set n1 to pos plus 1.
+  Set n2 to pos plus 2.
+  Set typ to item at using toks and n1.
+  Set kind to item at using toks and n2.
+  Set n3 to pos plus 3.
+  Set atom to item at using toks and n3.
+  Set is_int to kind is equal to "int".
+  If is_int:
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  Set is_float to kind is equal to "float".
+  If is_float:
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  Set is_bool to kind is equal to "bool".
+  If is_bool:
+    Set lnxt to pos plus 5.
+    If atom is equal to "true":
+      return {"text": "True", "next": lnxt}.
+    return {"text": "False", "next": lnxt}.
+  Set is_ref to kind is equal to "ref".
+  If is_ref:
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  Set is_call to kind is equal to "call".
+  If is_call:
+    Set cur to pos plus 4.
+    Set acc to "".
+    Set done to false.
+    Set close_pos to cur.
+    Repeat for each step in range numbers using 0 and 1000:
+      Set t to item at using toks and cur.
+      If negate using done:
+        If t is equal to ")":
+          Set done to true.
+          Set close_pos to cur.
+        Otherwise:
+          Set r to emit py node from using toks and cur and state.
+          Set piece to r["text"].
+          Set nxt to r["next"].
+          If acc is equal to "":
+            Set acc to piece.
+          Otherwise:
+            Set sp to text together using acc and ", ".
+            Set acc to text together using sp and piece.
+          Set cur to nxt.
+    Set a to text together using atom and "(".
+    Set b to text together using a and acc.
+    Set text to text together using b and ")".
+    Set after_c to close_pos plus 1.
+    return {"text": text, "next": after_c}.
+  Set is_un to kind is equal to "un".
+  If is_un:
+    Set operand_pos to pos plus 4.
+    Set r to emit py node from using toks and operand_pos and state.
+    Set a to r["text"].
+    Set after to r["next"].
+    Set close to item at using toks and after.
+    Set next_u to after plus 1.
+    If atom is equal to "-":
+      Set inner to text together using "(-" and a.
+      Set inner2 to text together using inner and ")".
+      Set wrapped to py wrap using inner2 and typ.
+      return {"text": wrapped, "next": next_u}.
+    If atom is equal to "~":
+      Set inner to text together using "(~" and a.
+      Set inner2 to text together using inner and ")".
+      Set wrapped to py wrap using inner2 and typ.
+      return {"text": wrapped, "next": next_u}.
+    If atom is equal to "!":
+      Set inner to text together using "(1 if not (" and a.
+      Set inner2 to text together using inner and ") else 0)".
+      return {"text": inner2, "next": next_u}.
+    Set dead to halt using "unknown unary operator".
+  Set is_cast to kind is equal to "cast".
+  If is_cast:
+    Set operand_pos to pos plus 3.
+    Set r to emit py node from using toks and operand_pos and state.
+    Set inner to r["text"].
+    Set after to r["next"].
+    Set src_pos to operand_pos plus 1.
+    Set src_enc to item at using toks and src_pos.
+    Set src to replace text using src_enc and "~" and " ".
+    Set ty to replace text using typ and "~" and " ".
+    Set next_c to after plus 1.
+    Set ty_head5 to slice of using ty and 0 and 5.
+    Set ty_float to ty_head5 is equal to "float".
+    If ty_float:
+      Set src_head5 to slice of using src and 0 and 5.
+      Set src_float to src_head5 is equal to "float".
+      Set same_name to src is equal to ty.
+      Set keep to both using src_float and same_name.
+      If keep:
+        return {"text": inner, "next": next_c}.
+      Set f1 to text together using "float(" and inner.
+      Set f2 to text together using f1 and ")".
+      return {"text": f2, "next": next_c}.
+    Set is_tbool to ty is equal to "bool".
+    If is_tbool:
+      Set b1 to text together using "(1 if (" and inner.
+      Set b2 to text together using b1 and ") else 0)".
+      return {"text": b2, "next": next_c}.
+    Set src_head5b to slice of using src and 0 and 5.
+    Set src_floatb to src_head5b is equal to "float".
+    If src_floatb:
+      Set t1 to text together using "int(" and inner.
+      Set inner to text together using t1 and ")".
+    Set wrapped to py wrap using inner and ty.
+    return {"text": wrapped, "next": next_c}.
+  Set is_bin to kind is equal to "bin".
+  If is_bin:
+    Set left_pos to pos plus 4.
+    Set lr to emit py node from using toks and left_pos and state.
+    Set a to lr["text"].
+    Set after_left to lr["next"].
+    Set rr to emit py node from using toks and after_left and state.
+    Set b to rr["text"].
+    Set after_right to rr["next"].
+    Set next_b to after_right plus 1.
+    Set lp1 to left_pos plus 1.
+    Set rp1 to after_left plus 1.
+    Set ltyp_enc to item at using toks and lp1.
+    Set rtyp_enc to item at using toks and rp1.
+    Set ltyp to replace text using ltyp_enc and "~" and " ".
+    Set rtyp to replace text using rtyp_enc and "~" and " ".
+    Set ln to length of using ltyp.
+    Set ln1 to ln minus 1.
+    Set llast to slice of using ltyp and ln1 and ln.
+    Set rn to length of using rtyp.
+    Set rn1 to rn minus 1.
+    Set rlast to slice of using rtyp and rn1 and rn.
+    Set lptr to llast is equal to "*".
+    Set rptr to rlast is equal to "*".
+    Set any_ptr to either using lptr and rptr.
+    If any_ptr:
+      Set dead to halt using "pointer binary not ported".
+    Set ty to replace text using typ and "~" and " ".
+    Set text to py binary using atom and a and b and ty and state.
+    return {"text": text, "next": next_b}.
+  Set dead to halt using "unknown expr".
+  return {"text": "", "next": pos}.
+
+To emit py expr text:
+  expect sexpr as string.
+  Set a to replace text using sexpr and "(" and " ( ".
+  Set b to replace text using a and ")" and " ) ".
+  Set raw to split text using b and " ".
+  Set joined to "".
+  Repeat for each tok in raw:
+    Set empty to tok is equal to "".
+    If negate using empty:
+      Set j1 to joined is equal to "".
+      If j1:
+        Set joined to tok.
+      Otherwise:
+        Set sp to text together using joined and " ".
+        Set joined to text together using sp and tok.
+  Set toks to split text using joined and " ".
+  Set state to {"cdiv": 0, "crem": 0}.
+  Set r to emit py node from using toks and 0 and state.
+  Set text to r["text"].
+  Set h_cdiv to map get using state and "cdiv" and 0.
+  Set h_crem to map get using state and "crem" and 0.
+  Set helpers to "".
+  If h_cdiv is greater than 0:
+    Set helpers to "cdiv".
+  If h_crem is greater than 0:
+    Set helpers to text together using helpers and " crem".
+  return {"text": text, "helpers": helpers}.
