@@ -45,6 +45,17 @@ class Frontend(unittest.TestCase):
         src = "int f(int a) { a++; ++a; a--; return a; }"
         self.assertEqual(run_py(src, "f", 5), 6)
 
+    def test_continue_in_while(self):
+        src = open(os.path.join(EX, "continue.c")).read()
+        self.assertEqual(run_py(src, "skip_three", 6), 12)
+
+    def test_continue_refused_in_lowered_for_and_dowhile(self):
+        from cleartext_re.from_c import ParseError
+        with self.assertRaises(ParseError):
+            parse_function("int f(int n) { for (int i = 0; i < n; i++) { if (i == 1) { continue; } } return n; }")
+        with self.assertRaises(ParseError):
+            parse_function("int f(int n) { do { if (n == 1) { continue; } n--; } while (n > 0); return n; }")
+
     def test_switch_and_break(self):
         sw = open(os.path.join(EX, "switch.c")).read()
         self.assertEqual(run_py(sw, "kind", 0), 10)
@@ -133,7 +144,7 @@ class Frontend(unittest.TestCase):
                   "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
                   "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c",
                   "initdesig.c", "pointer.c", "pointerparam.c", "pointerparam2.c",
-                  "pointeraddr.c"]:
+                  "pointeraddr.c", "continue.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

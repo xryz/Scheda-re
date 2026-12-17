@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import fields, is_dataclass
 
 from .ir import (
-    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REDeref, REDoWhile,
+    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REContinue, REDeref, REDoWhile,
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     Type, UnsafeConstruct, type_from_resolved,
@@ -229,6 +229,8 @@ class _Emitter:
                 out += self.block(s.body, ind + 1) or [f"{pad}    pass"]
             elif isinstance(s, REBreak):
                 out.append(f"{pad}break")
+            elif isinstance(s, REContinue):
+                out.append(f"{pad}continue")
             elif isinstance(s, REFieldAssign):
                 out.append(f"{pad}{self.expr(s.collection)}.{s.field} = "
                            f"{self._store(s.value, s.type)}")

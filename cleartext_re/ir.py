@@ -145,6 +145,11 @@ class REBreak(IRNode):
 
 
 @dataclass(frozen=True)
+class REContinue(IRNode):
+    """C `continue;` inside a plain while loop (never in a lowered `for` or `do/while`)."""
+
+
+@dataclass(frozen=True)
 class REFieldAssign(IRNode):
     """C `s.f = value;` — a store into a struct field of a local struct value."""
 
@@ -292,6 +297,7 @@ REStatement = (
     | REIndexAssign
     | REPointerAssign
     | REDoWhile
+    | REContinue
     | IRFunction
 )
 REExpression = (
@@ -452,6 +458,8 @@ def _serialize_statement(node) -> dict:
         return payload
     if isinstance(node, REBreak):
         return _base(node, "re_break")
+    if isinstance(node, REContinue):
+        return _base(node, "re_continue")
     if isinstance(node, REPointerAssign):
         payload = _base(node, "re_pointer_assign")
         payload["pointer"] = _serialize_expression(node.pointer)
@@ -548,7 +556,8 @@ def _serialize_expression(node) -> dict:
 __all__ = [
     "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
     "REReference", "REFunction", "REBreak", "REFieldAssign", "REIndex", "REIndexAssign",
-    "RETernary", "REDoWhile", "REAddressOf", "REDeref", "REPointerAssign", "REZero",
+    "RETernary", "REDoWhile", "REContinue", "REAddressOf", "REDeref", "REPointerAssign",
+    "REZero",
     "REStatement",
     "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",

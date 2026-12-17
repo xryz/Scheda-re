@@ -10,7 +10,7 @@ a construct the front-end could not lift must become a diagnostic, not a cast.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REDeref, REDoWhile,
+    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REContinue, REDeref, REDoWhile,
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
@@ -108,6 +108,8 @@ class _Emitter:
                 out.append(f"{pad}}}")
             elif isinstance(s, REBreak):
                 out.append(f"{pad}break;")
+            elif isinstance(s, REContinue):
+                out.append(f"{pad}continue;")
             elif isinstance(s, REFieldAssign):
                 out.append(f"{pad}{self.expr(s.collection)}.{s.field} = {self.expr(s.value)};")
             elif isinstance(s, REIndexAssign):

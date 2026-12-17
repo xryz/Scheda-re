@@ -18,7 +18,8 @@ from dataclasses import dataclass
 
 from .ir import (
     CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAddressOf, REAssign, REBinary, REBreak,
-    REDeref, REDoWhile, REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference,
+    REContinue, REDeref, REDoWhile, REFieldAssign, REIndex, REIndexAssign, REPointerAssign,
+    REReference,
     RERaw, REFunction, RETernary, REUnary, REWhile, REZero, Type, UNKNOWN_SPAN,
     assign_node_ids,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRPropertyAccess, IRReturn,
@@ -124,6 +125,8 @@ class P:
         self.i = 0
         self.types: dict[str, Type] = {}
         self.structs: dict[str, list[tuple[str, Type]]] = {}
+        self.for_depth = 0
+        self.dowhile_depth = 0
         self._line_starts = [0]
         for idx, ch in enumerate(src):
             if ch == "\n":
@@ -466,9 +469,20 @@ def statement(p: P):
         p.take()
         p.take(";")
         return REBreak(span=sp, node_id="")
+    if tok == "continue":
+        p.take()
+        p.take(";")
+        if p.for_depth:
+            raise ParseError("`continue` inside a for-lowered loop is not lifted "
+                             "(the step would be skipped)")
+        if p.dowhile_depth:
+            raise ParseError("`continue` inside do/while is not lifted")
+        return REContinue(span=sp, node_id="")
     if tok == "do":
         p.take()
+        p.dowhile_depth += 1
         body = block_or_stmt(p)
+        p.dowhile_depth -= 1
         if p.peek() != "while":
             raise ParseError("expected `while` after a `do` body")
         p.take()
@@ -497,7 +511,9 @@ def statement(p: P):
         if p.peek() != ")":
             step = simple_statement(p, semi=False)
         p.take(")")
+        p.for_depth += 1
         body = block_or_stmt(p)
+        p.for_depth -= 1
         if cond is None:
             cond = IRInteger(span=sp, node_id="", value=1, resolved_type="int32")
         loop = REWhile(span=sp, node_id="", condition=cond,

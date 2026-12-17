@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import fields, is_dataclass
 
 from .ir import (
-    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REDeref, REDoWhile,
+    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REContinue, REDeref, REDoWhile,
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct, type_from_resolved,
@@ -257,6 +257,8 @@ class _ZigEmitter:
                 out.append(f"{pad}}}")
             elif isinstance(s, REBreak):
                 out.append(f"{pad}break;")
+            elif isinstance(s, REContinue):
+                out.append(f"{pad}continue;")
             elif isinstance(s, REFieldAssign):
                 ty = zty(s.type.resolved_type) if s.type is not None else "i32"
                 out.append(f"{pad}{self.expr(s.collection)}.{s.field} = "
