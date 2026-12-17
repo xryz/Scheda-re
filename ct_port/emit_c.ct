@@ -1,0 +1,546 @@
+using core.
+using reverse.
+use emit_expr.
+
+Export emit c expr text.
+Export emit c function text.
+
+To c dec ty:
+  expect t as string.
+  If t is equal to "-":
+    return "".
+  return replace text using t and "~" and " ".
+
+To c type of:
+  expect ty as string.
+  Set n to length of using ty.
+  Set n1 to n minus 1.
+  Set last to slice of using ty and n1 and n.
+  Set is_ptr to last is equal to "*".
+  If is_ptr:
+    Set base to slice of using ty and 0 and n1.
+    Set bct to c type of using base.
+    Set t1 to text together using bct and " *".
+    return t1.
+  Set h7 to slice of using ty and 0 and 7.
+  If h7 is equal to "struct ":
+    return ty.
+  If ty is equal to "int8":
+    return "int8_t".
+  If ty is equal to "int16":
+    return "int16_t".
+  If ty is equal to "int32":
+    return "int32_t".
+  If ty is equal to "int64":
+    return "int64_t".
+  If ty is equal to "uint8":
+    return "uint8_t".
+  If ty is equal to "uint16":
+    return "uint16_t".
+  If ty is equal to "uint32":
+    return "uint32_t".
+  If ty is equal to "uint64":
+    return "uint64_t".
+  If ty is equal to "float32":
+    return "float".
+  If ty is equal to "float64":
+    return "double".
+  If ty is equal to "bool":
+    return "_Bool".
+  If ty is equal to "void":
+    return "void".
+  Set dead to halt using "no C type for IR type".
+  return "".
+
+To c add line:
+  expect s as string.
+  expect ln as string.
+  Set blank to s is equal to "".
+  If blank:
+    return ln.
+  Set t to text together using s and "\n".
+  return text together using t and ln.
+
+To c stmt end from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect depth as number.
+  Set tok to item at using toks and pos.
+  Set nd to depth.
+  Set is_open to tok is equal to "(".
+  If is_open:
+    Set nd to depth plus 1.
+  Set is_close to tok is equal to ")".
+  If is_close:
+    Set nd to depth minus 1.
+  Set after to pos plus 1.
+  Set done to nd is equal to 0.
+  If done:
+    return after.
+  return c stmt end from using toks and after and nd.
+
+To c node from:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set n1 to pos plus 1.
+  Set n2 to pos plus 2.
+  Set typ to item at using toks and n1.
+  Set kind to item at using toks and n2.
+  Set dtyp to c dec ty using typ.
+  Set n3 to pos plus 3.
+  Set atom to item at using toks and n3.
+  If kind is equal to "int":
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  If kind is equal to "float":
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  Set is_bool to kind is equal to "bool".
+  If is_bool:
+    Set lnxt to pos plus 5.
+    If atom is equal to "true":
+      return {"text": "1", "next": lnxt}.
+    return {"text": "0", "next": lnxt}.
+  Set is_ref to kind is equal to "ref".
+  If is_ref:
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  If kind is equal to "zero":
+    Set lnxt to pos plus 4.
+    return {"text": "{0}", "next": lnxt}.
+  Set is_call to kind is equal to "call".
+  If is_call:
+    Set cur to pos plus 4.
+    Set acc to "".
+    Set done to false.
+    Set close_pos to cur.
+    Repeat for each step in range numbers using 0 and 1000:
+      Set active to negate using done.
+      If active:
+        Set t to item at using toks and cur.
+        If t is equal to ")":
+          Set done to true.
+          Set close_pos to cur.
+        Otherwise:
+          Set r to c node from using toks and cur.
+          Set piece to r["text"].
+          Set nxt to r["next"].
+          Set acc_empty to acc is equal to "".
+          If acc_empty:
+            Set acc to piece.
+          Otherwise:
+            Set sp to text together using acc and ", ".
+            Set acc to text together using sp and piece.
+          Set cur to nxt.
+    Set a to text together using atom and "(".
+    Set b to text together using a and acc.
+    Set text to text together using b and ")".
+    Set after_c to close_pos plus 1.
+    return {"text": text, "next": after_c}.
+  Set is_un to kind is equal to "un".
+  If is_un:
+    Set operand_pos to pos plus 4.
+    Set r to c node from using toks and operand_pos.
+    Set a to text together using "(" and atom.
+    Set b to text together using a and r["text"].
+    Set text to text together using b and ")".
+    Set after to r["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set is_cast to kind is equal to "cast".
+  If is_cast:
+    Set operand_pos to pos plus 3.
+    Set r to c node from using toks and operand_pos.
+    Set cty to c type of using dtyp.
+    Set a to text together using "((" and cty.
+    Set b to text together using a and ")(".
+    Set c to text together using b and r["text"].
+    Set text to text together using c and "))".
+    Set after to r["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set is_field to kind is equal to "field".
+  If is_field:
+    Set cpos to pos plus 3.
+    Set cr to c node from using toks and cpos.
+    Set fname to item at using toks and cr["next"].
+    Set fn1 to cr["next"] plus 1.
+    Set after to fn1 plus 1.
+    Set a to text together using "((" and cr["text"].
+    Set b to text together using a and ").".
+    Set text to text together using b and fname.
+    Set text to text together using text and ")".
+    return {"text": text, "next": after}.
+  Set is_index to kind is equal to "index".
+  If is_index:
+    Set cpos to pos plus 3.
+    Set cr to c node from using toks and cpos.
+    Set ir to c node from using toks and cr["next"].
+    Set after to ir["next"] plus 1.
+    Set a to text together using "(" and cr["text"].
+    Set b to text together using a and "[".
+    Set c to text together using b and ir["text"].
+    Set text to text together using c and "])".
+    return {"text": text, "next": after}.
+  Set is_tern to kind is equal to "ternary".
+  If is_tern:
+    Set cpos to pos plus 3.
+    Set r1 to c node from using toks and cpos.
+    Set r2 to c node from using toks and r1["next"].
+    Set r3 to c node from using toks and r2["next"].
+    Set after to r3["next"] plus 1.
+    Set a to text together using "((" and r1["text"].
+    Set b to text together using a and ") ? (".
+    Set c to text together using b and r2["text"].
+    Set d to text together using c and ") : (".
+    Set e to text together using d and r3["text"].
+    Set text to text together using e and "))".
+    return {"text": text, "next": after}.
+  Set is_addr to kind is equal to "addr".
+  If is_addr:
+    Set apos to pos plus 3.
+    Set r to c node from using toks and apos.
+    Set a to text together using "(&(" and r["text"].
+    Set text to text together using a and "))".
+    Set after to r["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set is_deref to kind is equal to "deref".
+  If is_deref:
+    Set ppos to pos plus 3.
+    Set r to c node from using toks and ppos.
+    Set a to text together using "(*( " and r["text"].
+    Set text to text together using a and " ))".
+    Set after to r["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set is_bin to kind is equal to "bin".
+  If is_bin:
+    Set lpos to pos plus 4.
+    Set lr to c node from using toks and lpos.
+    Set rr to c node from using toks and lr["next"].
+    Set a to text together using "(" and lr["text"].
+    Set b to text together using a and " ".
+    Set c to text together using b and atom.
+    Set d to text together using c and " ".
+    Set e to text together using d and rr["text"].
+    Set text to text together using e and ")".
+    Set after to rr["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set dead to halt using "unknown expr".
+  return {"text": "", "next": pos}.
+
+To emit c expr text:
+  expect sexpr as string.
+  Set toks to sexpr tokens using sexpr.
+  Set r to c node from using toks and 0.
+  return r["text"].
+
+To c block from:
+  expect toks as iterable[string].
+  expect block_pos as number.
+  expect ind as number.
+  Set cur to block_pos plus 2.
+  Set out to "".
+  Set done to false.
+  Repeat for each step in range numbers using 0 and 5000:
+    Set active to negate using done.
+    If active:
+      Set tok to item at using toks and cur.
+      Set at_close to tok is equal to ")".
+      If at_close:
+        Set done to true.
+      Otherwise:
+        Set r to c stmt from using toks and cur and ind.
+        Set so to r["out"].
+        Set nxt to r["next"].
+        Set out to c add line using out and so.
+        Set cur to nxt.
+  Set after to cur plus 1.
+  return {"out": out, "next": after}.
+
+To c stmt from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect ind as number.
+  Set pad to "".
+  Set any_ind to ind is greater than 0.
+  If any_ind:
+    Set idxs to range numbers using 1 and ind.
+    Repeat for each i in idxs:
+      Set pad to text together using pad and "    ".
+  Set __k1 to pos plus 1.
+  Set kind to item at using toks and __k1.
+  Set end_pos to c stmt end from using toks and pos and 0.
+  If kind is equal to "return":
+    Set a_pos to pos plus 2.
+    Set a_tok to item at using toks and a_pos.
+    Set bare to a_tok is equal to ")".
+    If bare:
+      Set line to text together using pad and "return;".
+      return {"out": line, "next": end_pos}.
+    Set r to c node from using toks and a_pos.
+    Set a1 to text together using pad and "return ".
+    Set a2 to text together using a1 and r["text"].
+    Set line to text together using a2 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_assign to kind is equal to "assign".
+  If is_assign:
+    Set __k2 to pos plus 2.
+    Set mode to item at using toks and __k2.
+    Set __k3 to pos plus 3.
+    Set tyenc to item at using toks and __k3.
+    Set ty to c dec ty using tyenc.
+    Set __k4 to pos plus 4.
+    Set name to item at using toks and __k4.
+    Set vpos to pos plus 5.
+    Set vr to c node from using toks and vpos.
+    Set rhs to vr["text"].
+    Set is_decl to mode is equal to "declared".
+    Set ty_blank to ty is equal to "".
+    Set ty_ok to negate using ty_blank.
+    Set do_decl to both using is_decl and ty_ok.
+    If do_decl:
+      Set has_arr to text contains using ty and "[".
+      If has_arr:
+        Set br to find text using ty and "[".
+        Set base to slice of using ty and 0 and br.
+        Set blen to length of using ty.
+        Set br1 to br plus 1.
+        Set rest to slice of using ty and br1 and blen.
+        Set ntxt to replace text using rest and "]" and "".
+        Set bct to c type of using base.
+        Set a1 to text together using pad and bct.
+        Set a2 to text together using a1 and " ".
+        Set a3 to text together using a2 and name.
+        Set a4 to text together using a3 and "[".
+        Set a5 to text together using a4 and ntxt.
+        Set a6 to text together using a5 and "] = ".
+        Set a7 to text together using a6 and rhs.
+        Set line to text together using a7 and ";".
+        return {"out": line, "next": end_pos}.
+      Set tct to c type of using ty.
+      Set a1 to text together using pad and tct.
+      Set a2 to text together using a1 and " ".
+      Set a3 to text together using a2 and name.
+      Set a4 to text together using a3 and " = ".
+      Set a5 to text together using a4 and rhs.
+      Set line to text together using a5 and ";".
+      return {"out": line, "next": end_pos}.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and " = ".
+    Set a3 to text together using a2 and rhs.
+    Set line to text together using a3 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_if to kind is equal to "if".
+  If is_if:
+    Set cpos to pos plus 2.
+    Set cr to c node from using toks and cpos.
+    Set nind to ind plus 1.
+    Set tb to c block from using toks and cr["next"] and nind.
+    Set a1 to text together using pad and "if (".
+    Set a2 to text together using a1 and cr["text"].
+    Set head to text together using a2 and ") {".
+    Set out to c add line using "" and head.
+    Set t_empty to tb["out"] is equal to "".
+    If negate using t_empty:
+      Set out to c add line using out and tb["out"].
+    Set a3 to text together using pad and "}".
+    Set out to c add line using out and a3.
+    Set else_pos to tb["next"].
+    Set e2 to else_pos plus 2.
+    Set etok to item at using toks and e2.
+    Set e_empty to etok is equal to ")".
+    If e_empty:
+      return {"out": out, "next": end_pos}.
+    Set eb to c block from using toks and else_pos and nind.
+    Set a4 to text together using pad and "else {".
+    Set out to c add line using out and a4.
+    Set eb_empty to eb["out"] is equal to "".
+    If negate using eb_empty:
+      Set out to c add line using out and eb["out"].
+    Set a5 to text together using pad and "}".
+    Set out to c add line using out and a5.
+    return {"out": out, "next": end_pos}.
+  Set is_while to kind is equal to "while".
+  If is_while:
+    Set cpos to pos plus 2.
+    Set cr to c node from using toks and cpos.
+    Set nind to ind plus 1.
+    Set bb to c block from using toks and cr["next"] and nind.
+    Set a1 to text together using pad and "while (".
+    Set a2 to text together using a1 and cr["text"].
+    Set head to text together using a2 and ") {".
+    Set out to c add line using "" and head.
+    Set b_empty to bb["out"] is equal to "".
+    If negate using b_empty:
+      Set out to c add line using out and bb["out"].
+    Set a3 to text together using pad and "}".
+    Set out to c add line using out and a3.
+    return {"out": out, "next": end_pos}.
+  If kind is equal to "break":
+    Set line to text together using pad and "break;".
+    return {"out": line, "next": end_pos}.
+  If kind is equal to "continue":
+    Set line to text together using pad and "continue;".
+    return {"out": line, "next": end_pos}.
+  Set is_field to kind is equal to "fieldassign".
+  If is_field:
+    Set __k5 to pos plus 2.
+    Set tyenc to item at using toks and __k5.
+    Set ty to c dec ty using tyenc.
+    Set __k6 to pos plus 3.
+    Set name to item at using toks and __k6.
+    Set __k7 to pos plus 4.
+    Set field to item at using toks and __k7.
+    Set vpos to pos plus 5.
+    Set vr to c node from using toks and vpos.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and ".".
+    Set a3 to text together using a2 and field.
+    Set a4 to text together using a3 and " = ".
+    Set a5 to text together using a4 and vr["text"].
+    Set line to text together using a5 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_idx to kind is equal to "idxassign".
+  If is_idx:
+    Set __k8 to pos plus 2.
+    Set tyenc to item at using toks and __k8.
+    Set ty to c dec ty using tyenc.
+    Set __k9 to pos plus 3.
+    Set name to item at using toks and __k9.
+    Set ipos to pos plus 4.
+    Set ir to c node from using toks and ipos.
+    Set vr to c node from using toks and ir["next"].
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and "[".
+    Set a3 to text together using a2 and ir["text"].
+    Set a4 to text together using a3 and "] = ".
+    Set a5 to text together using a4 and vr["text"].
+    Set line to text together using a5 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_ptra to kind is equal to "ptrassign".
+  If is_ptra:
+    Set __k10 to pos plus 2.
+    Set tyenc to item at using toks and __k10.
+    Set ty to c dec ty using tyenc.
+    Set __k11 to pos plus 3.
+    Set name to item at using toks and __k11.
+    Set vpos to pos plus 4.
+    Set vr to c node from using toks and vpos.
+    Set a1 to text together using pad and "*(".
+    Set a2 to text together using a1 and name.
+    Set a3 to text together using a2 and ") = ".
+    Set a4 to text together using a3 and vr["text"].
+    Set line to text together using a4 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_do to kind is equal to "do".
+  If is_do:
+    Set cpos to pos plus 2.
+    Set cr to c node from using toks and cpos.
+    Set nind to ind plus 1.
+    Set bb to c block from using toks and cr["next"] and nind.
+    Set a1 to text together using pad and "do {".
+    Set out to c add line using "" and a1.
+    Set b_empty to bb["out"] is equal to "".
+    If negate using b_empty:
+      Set out to c add line using out and bb["out"].
+    Set a2 to text together using pad and "} while (".
+    Set a3 to text together using a2 and cr["text"].
+    Set tail to text together using a3 and ");".
+    Set out to c add line using out and tail.
+    return {"out": out, "next": end_pos}.
+  Set dead to halt using "unknown stmt".
+  return {"out": "", "next": end_pos}.
+
+To emit c function text:
+  expect fn_sexpr as string.
+  Set toks to sexpr tokens using fn_sexpr.
+  Set ret_enc to item at using toks and 2.
+  Set ret to c dec ty using ret_enc.
+  Set fname to item at using toks and 3.
+  Set p_tok to item at using toks and 6.
+  Set is_close to p_tok is equal to ")".
+  Set params to "".
+  Set body_start to 8.
+  If is_close:
+    Set body_start to 7.
+  Otherwise:
+    Set entries to split text using p_tok and ";".
+    Set first_param to true.
+    Repeat for each ent in entries:
+      Set parts to split text using ent and "~".
+      Set np to length of using parts.
+      Set np1 to np minus 1.
+      Set pname to item at using parts and np1.
+      Set pty to item at using parts and 0.
+      Set more_parts to np is greater than 2.
+      If more_parts:
+        Repeat for each pidx in range numbers using 1 and np1:
+          Set is_last_part to pidx is equal to np1.
+          If negate using is_last_part:
+            Set ppart to item at using parts and pidx.
+            Set pt1 to text together using pty and "~".
+            Set pty to text together using pt1 and ppart.
+      Set ptyd to c dec ty using pty.
+      Set pct to c type of using ptyd.
+      Set pdecl to text together using pct and " ".
+      Set pdecl to text together using pdecl and pname.
+      If first_param:
+        Set params to pdecl.
+        Set first_param to false.
+      Otherwise:
+        Set p1 to text together using params and ", ".
+        Set params to text together using p1 and pdecl.
+  Set out to "#include <stdint.h>".
+  Set out to c add line using out and "".
+  Set after_body to c stmt end from using toks and body_start and 0.
+  Set s_first_pos to after_body plus 2.
+  Set s_first to item at using toks and s_first_pos.
+  Set no_structs to s_first is equal to ")".
+  If negate using no_structs:
+    Set cur to s_first_pos.
+    Set done to false.
+    Repeat for each step in range numbers using 0 and 200:
+      If negate using done:
+        Set tk to item at using toks and cur.
+        If tk is equal to ")":
+          Set done to true.
+        Otherwise:
+          Set __k12 to cur plus 1.
+          Set sname to item at using toks and __k12.
+          Set h1 to text together using "struct " and sname.
+          Set h2 to text together using h1 and " {".
+          Set out to c add line using out and h2.
+          Set fcur to cur plus 2.
+          Set fdone to false.
+          Repeat for each step2 in range numbers using 0 and 200:
+            If negate using fdone:
+              Set ftk to item at using toks and fcur.
+              If ftk is equal to ")":
+                Set fdone to true.
+              Otherwise:
+                Set fpairs to split text using ftk and ":".
+                Set fldname to item at using fpairs and 0.
+                Set ftype_enc to item at using fpairs and 1.
+                Set ftype to c dec ty using ftype_enc.
+                Set fct to c type of using ftype.
+                Set fl to text together using "    " and fct.
+                Set fl2 to text together using fl and " ".
+                Set fl3 to text together using fl2 and fldname.
+                Set fline to text together using fl3 and ";".
+                Set out to c add line using out and fline.
+                Set fcur to fcur plus 1.
+          Set out to c add line using out and "};".
+          Set out to c add line using out and "".
+          Set cur to fcur plus 1.
+  Set ret_ct to c type of using ret.
+  Set head1 to text together using ret_ct and " ".
+  Set head2 to text together using head1 and fname.
+  Set head3 to text together using head2 and "(".
+  Set head4 to text together using head3 and params.
+  Set head to text together using head4 and ") {".
+  Set out to c add line using out and head.
+  Set br to c block from using toks and body_start and 1.
+  Set b_empty to br["out"] is equal to "".
+  If negate using b_empty:
+    Set out to c add line using out and br["out"].
+  Set out to c add line using out and "}".
+  Set nl to text together using out and "\n".
+  return nl.

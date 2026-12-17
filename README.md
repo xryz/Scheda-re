@@ -395,3 +395,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
 - Pointer comparisons ported (`p == 0` → `p is None`, `p == q` → `p is q`, int-wrapped 0/1).
 - Verified against Python: expr **36/36**, stmt **82/82**, func **29/29** — 0 mismatches,
   0 unported. 72 tests green.
+
+
+## `.ct` port: emit_c complete — 29/29 functions byte-identical (2026-12-17)
+
+- `ct_port/emit_c.ct`: the C backend in ClearText — fixed-width type map (`c type of`),
+  expression emitter (casts, field/index/ternary/zero/addr/deref, binaries), statements
+  (declared array/pointer/scalar forms, if/else, while, do-while, break, continue, field/
+  index/pointer assignment), struct definitions from the `(structs …)` segment, and the
+  `#include <stdint.h>` + def + body + `}` layout. Verified: **29/29 identical** to Python
+  `emit_c.emit`, 0 unported. 73 tests green.
