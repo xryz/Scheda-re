@@ -58,6 +58,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
 
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+
     def test_ct_cli_end_to_end(self):
         import shutil
         import subprocess
@@ -124,6 +156,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
+
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -202,6 +266,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
 
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+
     def test_ct_cli_end_to_end(self):
         import shutil
         import subprocess
@@ -268,6 +364,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
+
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -362,6 +490,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
 
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+
     def test_ct_cli_end_to_end(self):
         import shutil
         import subprocess
@@ -428,6 +588,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
+
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -522,6 +714,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
 
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+
     def test_ct_cli_end_to_end(self):
         import shutil
         import subprocess
@@ -588,6 +812,38 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertEqual(unported, 0)
         self.assertGreaterEqual(matched, 29)
+
+    def test_ct_cli_all_targets(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC
+        from cleartext_re import emit, parse_function
+        from cleartext_re.ir import UnsafeConstruct
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_cli.py")
+            with open(script, "w") as fh:
+                fh.write(r.stdout)
+            with open(os.path.join(ROOT, "examples", "add.c")) as fh:
+                src = fh.read()
+            f = parse_function(src)
+            for target, ext in (("ct", ".ct"), ("python", ".py"), ("c", ".c"), ("zig", ".zig")):
+                d = os.path.join(td, target)
+                os.makedirs(d)
+                shutil.copy(os.path.join(ROOT, "examples", "add.c"), os.path.join(d, "add.c"))
+                rr = subprocess.run([sys.executable, script, target, "add.c"],
+                                    cwd=d, capture_output=True, text=True)
+                self.assertEqual(rr.returncode, 0, rr.stderr)
+                with open(os.path.join(d, "add" + ext)) as fh:
+                    got = fh.read()
+                self.assertEqual(got, emit(f, target), target)
+            with self.assertRaises(UnsafeConstruct):
+                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil

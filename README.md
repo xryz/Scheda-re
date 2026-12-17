@@ -416,3 +416,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   0 unported. 74 tests green.
 - The extension's four emitters (`ct`, `python`, `c`, `zig`) are now all written in `.ct` and
   differentially verified against the Python implementation.
+
+
+## `.ct` port: four-target ClearText CLI (2026-12-17)
+
+- `ct_port/re_cli.ct` — `re_cli.py <ct|python|c|zig> <file.c>`: the full front-end plus all four
+  emitters selected by target, writing `<name>.ct/.py/.c/.zig`. Compiled by the core compiler and
+  run with python3. Verified byte-identical to Python `emit` for all four targets across
+  add/ifelse/struct/nullptr/arrays/div/mod/pointerparam2/switch/pointer (refuses exactly where
+  Python refuses); the emitted C compiles with gcc, the Python runs (`add(2,3)=5`). Test
+  `test_ct_cli_all_targets`; 75 tests green.

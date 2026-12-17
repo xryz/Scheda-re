@@ -1,0 +1,43 @@
+using core.
+using io.
+using reverse.
+using stdlib.
+use tokens.
+use lexer.
+use syntax.
+use types.
+use expr.
+use stmts.
+use func.
+use emit_stmt.
+use emit_py_stmt.
+use emit_c.
+use emit_zig.
+
+Set args to command line arguments using "now".
+Set nargs to length of using args.
+If nargs is less than 2:
+  Show "usage: re_cli <ct|python|c|zig> <file.c>".
+Otherwise:
+  Set target to item at using args and 0.
+  Set path to item at using args and 1.
+  Set src to read file as text using path.
+  Set tokens_joined to tokenize text using src.
+  Set fn_sexpr to parse function text using tokens_joined.
+  Set out to "".
+  Set ext to ".ct".
+  If target is equal to "python":
+    Set out to emit py function text using fn_sexpr.
+    Set ext to ".py".
+  If target is equal to "c":
+    Set out to emit c function text using fn_sexpr.
+    Set ext to ".c".
+  If target is equal to "zig":
+    Set out to emit zig function text using fn_sexpr.
+    Set ext to ".zig".
+  If target is equal to "ct":
+    Set out to emit function text using fn_sexpr.
+  Set base to replace text using path and ".c" and ext.
+  Set count to write text to file using base and out.
+  Set done_msg to text together using "wrote " and base.
+  Show done_msg.
