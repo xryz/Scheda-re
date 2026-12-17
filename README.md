@@ -148,3 +148,22 @@ python3 diff_harness_ct.py examples/add.c examples/ifelse.c
 ```
 
 58 tests green (5 new in `tests/test_ct_emitter.py`).
+
+
+## Core library extension + `.ct` port (2026-12-17)
+
+- **Core library `reverse`** (`/opt/cleartext-core/src/cleartext/libraries/schemas/reverse.toml`,
+  core `main` `53fb67b`/`546463d`): C integer semantics (`remainder`, `integer divide`),
+  bitwise/shift ops, `wrap signed`/`wrap unsigned`, boolean/comparison helpers, text/list/map
+  accessors — the primitives ClearText lacks. `using reverse.` in any `.ct`.
+- **`.ct` port** (`ct_port/`): extension logic rewritten as ClearText modules, verified by
+  `ct_port_harness.py` which compiles the `.ct` through the core compiler and diffs against the
+  Python implementation. First module `ct_port/syntax.ct`: operator phrase/level tables,
+  `ct_type`, `ct_name` — 63/63 equal.
+- Dialect facts measured while porting: call arguments cannot contain operators (set a temp
+  first); recursion works; `range numbers` yields `number`; library `unknown` parameter type
+  accepts anything while `object` does not accept iterables.
+
+```
+python3 ct_port_harness.py ct_port/syntax.ct
+```
