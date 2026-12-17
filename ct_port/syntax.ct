@@ -1,0 +1,141 @@
+using core.
+using reverse.
+
+To phrase for operator:
+  expect op as string.
+  Set result to "".
+  If op is equal to "+":
+    Set result to " plus ".
+  Otherwise:
+    If op is equal to "-":
+      Set result to " minus ".
+    Otherwise:
+      If op is equal to "*":
+        Set result to " times ".
+      Otherwise:
+        If op is equal to "/":
+          Set result to " divided by ".
+        Otherwise:
+          If op is equal to "==":
+            Set result to " is equal to ".
+          Otherwise:
+            If op is equal to ">":
+              Set result to " is greater than ".
+            Otherwise:
+              If op is equal to "<":
+                Set result to " is less than ".
+  return result.
+
+To level of operator:
+  expect op as string.
+  Set result to 99.
+  If op is equal to "==":
+    Set result to 0.
+  Otherwise:
+    If op is equal to ">":
+      Set result to 0.
+    Otherwise:
+      If op is equal to "<":
+        Set result to 0.
+      Otherwise:
+        If op is equal to "+":
+          Set result to 1.
+        Otherwise:
+          If op is equal to "-":
+            Set result to 1.
+          Otherwise:
+            If op is equal to "*":
+              Set result to 2.
+            Otherwise:
+              If op is equal to "/":
+                Set result to 2.
+  return result.
+
+To ct type:
+  expect name as string.
+  Set result to "unsupported".
+  If name is equal to "int8":
+    Set result to "integer".
+  Otherwise:
+    If name is equal to "int16":
+      Set result to "integer".
+    Otherwise:
+      If name is equal to "int32":
+        Set result to "integer".
+      Otherwise:
+        If name is equal to "int64":
+          Set result to "integer".
+        Otherwise:
+          If name is equal to "float64":
+            Set result to "number".
+          Otherwise:
+            If name is equal to "bool":
+              Set result to "boolean".
+            Otherwise:
+              If name is equal to "boolean":
+                Set result to "boolean".
+              Otherwise:
+                If name is equal to "string":
+                  Set result to "string".
+  return result.
+
+To is letter code:
+  expect code as integer.
+  Set result to false.
+  If at least using code and 65:
+    If at most using code and 90:
+      Set result to true.
+  If at least using code and 97:
+    If at most using code and 122:
+      Set result to true.
+  return result.
+
+To is alnum code:
+  expect code as integer.
+  Set result to false.
+  If at least using code and 48:
+    If at most using code and 57:
+      Set result to true.
+  If at least using code and 65:
+    If at most using code and 90:
+      Set result to true.
+  If at least using code and 97:
+    If at most using code and 122:
+      Set result to true.
+  return result.
+
+To word is valid:
+  expect part as string.
+  Set n to length of using part.
+  Set valid to true.
+  If n is equal to 0:
+    Set valid to false.
+  Otherwise:
+    Set first_text to slice of using part and 0 and 1.
+    Set first_code to character code using first_text.
+    Set is_letter to is letter code using first_code.
+    If negate using is_letter:
+      Set valid to false.
+    Set last to n minus 1.
+    Set indices to range numbers using 0 and last.
+    Repeat for each i in indices:
+      Set j to i plus 1.
+      Set ch to slice of using part and i and j.
+      Set code to character code using ch.
+      Set ok to is alnum code using code.
+      If negate using ok:
+        Set valid to false.
+  return valid.
+
+To ct name:
+  expect identifier as string.
+  Set parts to split text using identifier and "_".
+  Set all_valid to true.
+  Repeat for each part in parts:
+    Set ok to word is valid using part.
+    If negate using ok:
+      Set all_valid to false.
+  Set result to identifier.
+  If all_valid:
+    Set result to join text using parts and " ".
+  return result.

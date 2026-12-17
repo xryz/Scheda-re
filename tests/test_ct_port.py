@@ -1,0 +1,19 @@
+"""The `.ct` port: syntax.ct compiled by the core compiler must match the Python implementation."""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from ct_port_harness import check_syntax  # noqa: E402
+
+
+class CtPort(unittest.TestCase):
+    def test_syntax_matches_python(self):
+        passed, failed = check_syntax(os.path.join(ROOT, "ct_port", "syntax.ct"))
+        self.assertEqual(failed, 0)
+        self.assertGreaterEqual(passed, 60)
+
+
+if __name__ == "__main__":
+    unittest.main()
