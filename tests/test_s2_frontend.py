@@ -110,6 +110,10 @@ class Frontend(unittest.TestCase):
         exec(emit(parse_function(src2), "python"), ns2)
         self.assertEqual(ns2["via_param_addr"](1), 5)
 
+    def test_null_pointer_comparison(self):
+        src = open(os.path.join(EX, "nullptr.c")).read()
+        self.assertEqual(run_py(src, "check_null", 5), 1)
+
     def test_pointer_edges_refused(self):
         from cleartext_re.from_c import ParseError
         for src in ["int f(int a) { int **pp; return a; }",
@@ -144,7 +148,7 @@ class Frontend(unittest.TestCase):
                   "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
                   "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c",
                   "initdesig.c", "pointer.c", "pointerparam.c", "pointerparam2.c",
-                  "pointeraddr.c", "continue.c"]:
+                  "pointeraddr.c", "continue.c", "nullptr.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

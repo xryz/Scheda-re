@@ -73,8 +73,10 @@ pointer parameters `void bump(int *p)`, including `&param` (`REAddressOf`, `REDe
 address-taken locals/params `var`; Python boxes address-taken locals (and pointer-typed params)
 in a `_Cell` object. Harness drivers pass pointer params by pointing at a temp and print the
 temp after the call. `continue;` lifts in plain `while` loops (`REContinue`) and is refused inside the lowered
-`for` (the step would be skipped) and `do/while`. Still refused: pointer-to-pointer, pointer
-casts, pointer arithmetic and comparisons. 52 tests green.
+`for` (the step would be skipped) and `do/while`. Null-pointer tests lift too: `p == 0` / `p != 0` and same-typed pointer equality; assignment of
+literal `0` to a pointer is null. Zig models pointers as optional `?*T` (`null`, `p.?.*`) so
+null comparison is native there. Still refused: pointer-to-pointer, pointer casts, pointer
+arithmetic. 53 tests green.
 
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same

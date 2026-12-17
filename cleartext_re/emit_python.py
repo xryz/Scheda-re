@@ -138,9 +138,20 @@ class _Emitter:
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
 
     def _binary(self, e) -> str:
+        op = e.operator
+        lp = (getattr(e.left, "resolved_type", "") or "").endswith("*")
+        rp = (getattr(e.right, "resolved_type", "") or "").endswith("*")
+        if lp or rp:
+            ptr, other = (e.left, e.right) if lp else (e.right, e.left)
+            ps = self.expr(ptr)
+            if isinstance(other, IRInteger) and other.value == 0:
+                cmp = f"{ps} is None" if op == "==" else f"{ps} is not None"
+            else:
+                os_ = self.expr(other)
+                cmp = f"{ps} is {os_}" if op == "==" else f"{ps} is not {os_}"
+            return f"(1 if ({cmp}) else 0)"
         a = self.expr(e.left)
         b = self.expr(e.right)
-        op = e.operator
         if op in ("==", "!=", "<", "<=", ">", ">="):
             return f"(1 if ({a} {op} {b}) else 0)"
         if op == "&&":
@@ -212,10 +223,15 @@ class _Emitter:
                     out.append(f"{pad}{s.name} = _Cell({self._store(s.value, s.type)})")
                 elif (s.declared and s.type is not None
                       and s.type.resolved_type.endswith("*")):
-                    val = "None" if isinstance(s.value, REZero) else self.expr(s.value)
+                    is_null = isinstance(s.value, REZero) or (
+                        isinstance(s.value, IRInteger) and s.value.value == 0)
+                    val = "None" if is_null else self.expr(s.value)
                     out.append(f"{pad}{s.name} = {val}")
                 elif s.name in self.cells:
                     out.append(f"{pad}{s.name}.v = {self._store(s.value, s.type)}")
+                elif (s.type is not None and s.type.resolved_type.endswith("*")
+                      and isinstance(s.value, IRInteger) and s.value.value == 0):
+                    out.append(f"{pad}{s.name} = None")
                 else:
                     out.append(f"{pad}{s.name} = {self._store(s.value, s.type)}")
             elif isinstance(s, IRIf):

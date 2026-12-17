@@ -31,7 +31,7 @@ from .ir import (
 
 def zty(resolved: str) -> str:
     if resolved.endswith("*"):
-        return "*" + zty(resolved[:-1])
+        return "?*" + zty(resolved[:-1])
     if resolved in ("boolean", "bool"):
         return "bool"
     if resolved in ("unknown", ""):
@@ -94,7 +94,12 @@ class _ZigEmitter:
         return value if target == "bool" else f"@as({target}, @intFromBool({value}))"
 
     def truthy(self, node, s: str) -> str:
-        return s if zty(_ty(node)) == "bool" else f"({s} != 0)"
+        t = zty(_ty(node))
+        if t == "bool":
+            return s
+        if t.startswith("?*"):
+            return f"({s} != null)"
+        return f"({s} != 0)"
 
     def store(self, node, target: str) -> str:
         s = self.expr(node)
@@ -145,12 +150,12 @@ class _ZigEmitter:
                     f"else {self.expr(e.otherwise_expression)})")
         if isinstance(e, REZero):
             if e.resolved_type.endswith("*"):
-                return "undefined"
+                return "null"
             return f"std.mem.zeroes({zty(e.resolved_type)})"
         if isinstance(e, REAddressOf):
             return f"(&{self.expr(e.operand)})"
         if isinstance(e, REDeref):
-            return f"({self.expr(e.pointer)}).*"
+            return f"({self.expr(e.pointer)}).?.*"
         if isinstance(e, (IRBinary, REBinary)):
             return self._binary(e)
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -171,9 +176,17 @@ class _ZigEmitter:
         raise UnsafeConstruct(f"unknown unary operator {e.operator!r}")
 
     def _binary(self, e) -> str:
+        op = e.operator
+        lp = _ty(e.left).endswith("*")
+        rp = _ty(e.right).endswith("*")
+        if lp or rp:
+            ptr, other = (e.left, e.right) if lp else (e.right, e.left)
+            ps = self.expr(ptr)
+            if isinstance(other, IRInteger) and other.value == 0:
+                return f"({ps} == null)" if op == "==" else f"({ps} != null)"
+            return f"({self.expr(e.left)} {op} {self.expr(e.right)})"
         a = self.expr(e.left)
         b = self.expr(e.right)
-        op = e.operator
         ty = zty(_ty(e))
         if op in ("==", "!=", "<", "<=", ">", ">="):
             return f"({a} {op} {b})"
@@ -237,7 +250,11 @@ class _ZigEmitter:
                     out.append(f"{pad}return {self.store(s.expression, zty(self.return_type))};")
             elif isinstance(s, REAssign):
                 ty = zty(s.type.resolved_type) if s.type is not None else "i32"
-                val = self.store(s.value, ty)
+                if (s.type is not None and s.type.resolved_type.endswith("*")
+                        and isinstance(s.value, IRInteger) and s.value.value == 0):
+                    val = "null"
+                else:
+                    val = self.store(s.value, ty)
                 if s.declared:
                     kw = "var" if s.name in self.mutated_locals else "const"
                     out.append(f"{pad}{kw} {s.name}: {ty} = {val};")
@@ -271,7 +288,7 @@ class _ZigEmitter:
                 out.append(f"{pad}{coll}[{idx}] = {self.store(s.value, ty)};")
             elif isinstance(s, REPointerAssign):
                 ty = zty(s.type.resolved_type) if s.type is not None else "i32"
-                out.append(f"{pad}({self.expr(s.pointer)}).* = {self.store(s.value, ty)};")
+                out.append(f"{pad}({self.expr(s.pointer)}).?.* = {self.store(s.value, ty)};")
             elif isinstance(s, REDoWhile):
                 out.append(f"{pad}while (true) {{")
                 out += self.block(s.body, ind + 1)

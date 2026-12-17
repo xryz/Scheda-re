@@ -224,9 +224,21 @@ class P:
             left = self.make_binary(op, left, right, op_span)
 
     def make_binary(self, op: str, left, right, span: SourceSpan):
-        for side in (left, right):
-            if getattr(side, "resolved_type", "").endswith("*"):
+        lp = getattr(left, "resolved_type", "").endswith("*")
+        rp = getattr(right, "resolved_type", "").endswith("*")
+        if lp or rp:
+            if op not in ("==", "!="):
                 raise ParseError(f"pointer operand to {op!r} is not lifted")
+            if lp and rp:
+                if left.resolved_type != right.resolved_type:
+                    raise ParseError("comparison of different pointer types is not lifted")
+            else:
+                other = right if lp else left
+                if not (isinstance(other, IRInteger) and other.value == 0):
+                    raise ParseError("pointer comparison is lifted only against the same "
+                                     "pointer type or a literal 0")
+            return IRBinary(span=span, node_id="", left=left, operator=op,
+                            right=right, resolved_type="boolean")
         lt, rt = _rt(left), _rt(right)
         if op in ("==", "!=", "<", "<=", ">", ">="):
             resolved = "boolean"
