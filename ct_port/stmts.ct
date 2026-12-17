@@ -30,6 +30,13 @@ To is ident token:
 
 To zero node:
   expect ty as string.
+  Set zn to length of using ty.
+  Set zl to zn minus 1.
+  Set zch to slice of using ty and zl and zn.
+  If zch is equal to "*":
+    Set pre to text together using "(" and ty.
+    Set mid to text together using pre and " zero".
+    return text together using mid and ")".
   If ty is equal to "boolean":
     return "(boolean bool false)".
   If ty is equal to "float32":
@@ -484,6 +491,36 @@ To parse for from:
   Set stmt to text together using outer and " (block))".
   return {"stmt": stmt, "next": after_body}.
 
+To parse ptr assign from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set np to pos plus 1.
+  Set name to token text using toks and np.
+  Set ty to map get using types and name and "".
+  Set is_ptr to is pointer type using ty.
+  If negate using is_ptr:
+    Set dead to halt using "dereference store on non-pointer".
+  Set tn to length of using ty.
+  Set tn2 to tn minus 1.
+  Set elem to slice of using ty and 0 and tn2.
+  Set elem_ptr to is pointer type using elem.
+  If elem_ptr:
+    Set dead to halt using "pointer to pointer is not lifted".
+  Set eq_pos to np plus 1.
+  Set val_start to take token using toks and eq_pos and "=".
+  Set e_r to parse expr from using toks and val_start and types.
+  Set node to e_r["node"].
+  Set semi_pos to e_r["next"].
+  Set semi_next to take token using toks and semi_pos and ";".
+  Set pre to text together using "(ptrassign " and elem.
+  Set a to text together using pre and " ".
+  Set b to text together using a and name.
+  Set c to text together using b and " ".
+  Set d to text together using c and node.
+  Set stmt to text together using d and ")".
+  return {"stmt": stmt, "next": semi_next}.
+
 To parse stmt from:
   expect toks as iterable[string].
   expect pos as number.
@@ -517,6 +554,8 @@ To parse stmt from:
     Set pos1c to pos plus 1.
     Set after_cont to take token using toks and pos1c and ";".
     return {"stmt": "(continue)", "next": after_cont}.
+  If tok is equal to "*":
+    return parse ptr assign from using toks and pos and types.
   If tok is equal to "{":
     Set start to pos plus 1.
     Set r to parse stmts from using toks and start and types.
@@ -570,6 +609,8 @@ To block or stmt from:
   expect pos as number.
   expect types as object.
   Set tok to token text using toks and pos.
+  If tok is equal to "*":
+    return parse ptr assign from using toks and pos and types.
   If tok is equal to "{":
     Set start to pos plus 1.
     Set r to parse stmts from using toks and start and types.

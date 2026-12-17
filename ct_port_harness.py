@@ -113,9 +113,15 @@ def _sexpr(n):
         return f"({t} ref {n.name})"
     if isinstance(n, REUnary):
         return f"({t} un {n.operator} {_sexpr(n.operand)})"
-    from cleartext_re.ir import RECast, RETernary
+    from cleartext_re.ir import (REAddressOf, RECast, REDeref, RETernary, REZero)
     if isinstance(n, RECast):
         return f"({t} cast {_sexpr(n.operand)})"
+    if isinstance(n, REZero):
+        return f"({t} zero)"
+    if isinstance(n, REAddressOf):
+        return f"({t} addr {_sexpr(n.operand)})"
+    if isinstance(n, REDeref):
+        return f"({t} deref {_sexpr(n.pointer)})"
     if isinstance(n, RETernary):
         return (f"({t} ternary {_sexpr(n.condition)} {_sexpr(n.then_expression)} "
                 f"{_sexpr(n.otherwise_expression)})")
@@ -136,15 +142,17 @@ EXPR_CASES = [
     ("c + c", None), ("u + 1", None), ("flag", None), ("1 < 2 == 1", {}),
     ("(int)a + 1", None), ("(unsigned int)a << 1", None), ("(double)a + x", None),
     ("(char)a", None), ("(int *)a", None),
+    ("&a", None), ("*p", None), ("p == 0", None), ("p == q", None), ("p + 1", None),
+    ("&1", None), ("*a", None),
     ("a > 0 ? a : -a", None), ("a ? 1 : 2", {}), ("a ? b : (a ? 1 : 2)", None),
 ]
 EXPR_ENV = {"a": "int32", "b": "int32", "u": "uint32", "x": "float64",
-            "c": "int16", "flag": "boolean"}
+            "c": "int16", "flag": "boolean", "p": "int32*", "q": "int32*"}
 
 
 def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     from cleartext_re.from_c import P, tokenize
-    from cleartext_re.ir import type_from_resolved
+    from cleartext_re.ir import Type, type_from_resolved
     ns = load_ct_module(ct_path)
     fn = ns["parse_expr_text"]
     env = EXPR_ENV
@@ -153,7 +161,7 @@ def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
         e_env = env if case_env is None else case_env
         toks = " ".join(tok.text for tok in tokenize(expr))
         p = P(expr, tokenize(expr))
-        p.types = {k: type_from_resolved(v) for k, v in e_env.items()}
+        p.types = {k: (type_from_resolved(v) or Type(v, 0)) for k, v in e_env.items()}
         try:
             want = _sexpr(p.expr())
         except Exception as exc:  # noqa: BLE001
@@ -237,6 +245,8 @@ STMT_CASES = [
     "int i = 0; do { i++; if (i == 1) { continue; } } while (i < 3); return i;",
     "return a > 0 ? a : 0;",
     "int x = 1; x = a ? x : 2; return x;",
+    "int x = 1; int *p = &x; *p = 5; return x;",
+    "int *p; return p == 0;",
 ]
 
 
@@ -247,7 +257,11 @@ def _stmt_block_sx(body):
 
 
 def _stmt_sx(s):
-    from cleartext_re.ir import IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile, REWhile
+    from cleartext_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
+                                 REPointerAssign, REWhile)
+    if isinstance(s, REPointerAssign):
+        ty = s.type.resolved_type if s.type else ""
+        return f"(ptrassign {ty} {s.pointer.name} {_sexpr(s.value)})"
     if isinstance(s, REBreak):
         return "(break)"
     if isinstance(s, REContinue):

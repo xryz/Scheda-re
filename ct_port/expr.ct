@@ -6,9 +6,61 @@ use types.
 use lexer.
 
 Export parse expr text.
+Export node kind.
+Export ends with text.
+Export is pointer type.
 Export make binary node.
 Export make ref node.
 Export node type.
+
+To ends with text:
+  expect s as string.
+  expect suffix as string.
+  Set n1 to length of using s.
+  Set n2 to length of using suffix.
+  Set bigger to n2 is greater than n1.
+  If bigger:
+    return false.
+  Set start to n1 minus n2.
+  Set tail to slice of using s and start and n1.
+  return tail is equal to suffix.
+
+To node kind:
+  expect node as string.
+  Set first_sp to find text using node and " ".
+  Set start to first_sp plus 1.
+  Set n to length of using node.
+  Set rest to slice of using node and start and n.
+  Set second_sp to find text using rest and " ".
+  If second_sp is less than 1:
+    return rest.
+  return slice of using rest and 0 and second_sp.
+
+To is pointer type:
+  expect ty as string.
+  Set n to length of using ty.
+  If n is less than 1:
+    return false.
+  Set last to n minus 1.
+  Set ch to slice of using ty and last and n.
+  return ch is equal to "*".
+
+To make addr node:
+  expect ty as string.
+  expect operand as string.
+  Set a to text together using "(" and ty.
+  Set b to text together using a and " addr ".
+  Set c to text together using b and operand.
+  return text together using c and ")".
+
+To make deref node:
+  expect ty as string.
+  expect operand as string.
+  Set a to text together using "(" and ty.
+  Set b to text together using a and " deref ".
+  Set c to text together using b and operand.
+  return text together using c and ")".
+
 
 To rt name:
   expect t as string.
@@ -209,6 +261,34 @@ To make binary node:
   expect right as string.
   Set lt to node type using left.
   Set rt to node type using right.
+  Set lp to is pointer type using lt.
+  Set rp to is pointer type using rt.
+  Set any_ptr to either using lp and rp.
+  If any_ptr:
+    Set is_eq to op is equal to "==".
+    Set is_ne to op is equal to "!=".
+    Set eq_op to either using is_eq and is_ne.
+    If negate using eq_op:
+      Set dead to halt using "pointer operand to operator is not lifted".
+    If lp:
+      If rp:
+        Set same_ty to lt is equal to rt.
+        If negate using same_ty:
+          Set dead to halt using "comparison of different pointer types".
+      Otherwise:
+        Set k to node kind using right.
+        Set is_int to k is equal to "int".
+        Set zend to ends with text using right and " int 0)".
+        Set zero_ok to both using is_int and zend.
+        If negate using zero_ok:
+          Set dead to halt using "pointer comparison only against literal zero".
+    Otherwise:
+      Set k2 to node kind using left.
+      Set is_int2 to k2 is equal to "int".
+      Set zend2 to ends with text using left and " int 0)".
+      Set zero_ok2 to both using is_int2 and zend2.
+      If negate using zero_ok2:
+        Set dead to halt using "pointer comparison only against literal zero".
   Set result_type to binary result_type using op and lt and rt.
   Set a to text together using "(" and result_type.
   Set b to text together using a and " bin ".
@@ -374,12 +454,43 @@ To parse unary from:
   expect types as object.
   Set tok to token text using toks and pos.
   Set nxt to pos plus 1.
+  Set is_amp to tok is equal to "&".
+  If is_amp:
+    Set inner_r to parse unary from using toks and nxt and types.
+    Set operand to inner_r["node"].
+    Set after to inner_r["next"].
+    Set kind to node kind using operand.
+    Set is_ref to kind is equal to "ref".
+    If negate using is_ref:
+      Set dead to halt using "address-of requires a variable".
+    Set ot to node type using operand.
+    Set ty to text together using ot and "*".
+    Set node to make addr node using ty and operand.
+    return {"node": node, "next": after}.
+  Set is_star to tok is equal to "*".
+  If is_star:
+    Set inner_r to parse unary from using toks and nxt and types.
+    Set operand to inner_r["node"].
+    Set after to inner_r["next"].
+    Set ot to node type using operand.
+    Set ptr to is pointer type using ot.
+    If negate using ptr:
+      Set dead to halt using "dereference of non-pointer".
+    Set on to length of using ot.
+    Set olast to on minus 1.
+    Set elem to slice of using ot and 0 and olast.
+    Set node to make deref node using elem and operand.
+    return {"node": node, "next": after}.
   Set is_minus to tok is equal to "-".
   If is_minus:
     Set inner_r to parse unary from using toks and nxt and types.
     Set operand to inner_r["node"].
     Set after to inner_r["next"].
-    Set result_type to node type using operand.
+    Set opty to node type using operand.
+    Set op_ptr to is pointer type using opty.
+    If op_ptr:
+      Set dead to halt using "unary operator on pointer".
+    Set result_type to opty.
     Set node to make unary node using "-" and result_type and operand.
     return {"node": node, "next": after}.
   Set is_bang to tok is equal to "!".
@@ -387,6 +498,10 @@ To parse unary from:
     Set inner_r to parse unary from using toks and nxt and types.
     Set operand to inner_r["node"].
     Set after to inner_r["next"].
+    Set opty to node type using operand.
+    Set op_ptr to is pointer type using opty.
+    If op_ptr:
+      Set dead to halt using "unary operator on pointer".
     Set node to make unary node using "!" and "int32" and operand.
     return {"node": node, "next": after}.
   Set is_tilde to tok is equal to "~".
@@ -394,8 +509,11 @@ To parse unary from:
     Set inner_r to parse unary from using toks and nxt and types.
     Set operand to inner_r["node"].
     Set after to inner_r["next"].
-    Set operand_type to node type using operand.
-    Set result_type to promote type using operand_type and "int32".
+    Set opty to node type using operand.
+    Set op_ptr to is pointer type using opty.
+    If op_ptr:
+      Set dead to halt using "unary operator on pointer".
+    Set result_type to promote type using opty and "int32".
     Set node to make unary node using "~" and result_type and operand.
     return {"node": node, "next": after}.
   Set r to parse primary from using toks and pos and types.
