@@ -131,7 +131,7 @@ def compare(src_path: str, verbose: bool = False) -> tuple[int, int, int, int]:
         orig_c = os.path.join(td, "orig.c")
         em_c = os.path.join(td, "emit.c")
         with open(orig_c, "w") as fh:
-            fh.write(src + "\n" + driver(fn))
+            fh.write("#include <stdint.h>\n" + src + "\n" + driver(fn))
         # the emitted file already includes the function; append the driver (it has the
         # <stdint.h> include itself; duplicate includes are fine)
         with open(em_c, "w") as fh:

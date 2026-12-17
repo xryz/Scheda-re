@@ -75,7 +75,7 @@ def compare_zig(src_path: str) -> tuple[int, int, int, int]:
     with tempfile.TemporaryDirectory(prefix="ctre-zig-") as td:
         cpath = os.path.join(td, "orig.c")
         with open(cpath, "w") as fh:
-            fh.write(src + "\n" + c_driver(fn))
+            fh.write("#include <stdint.h>\n" + src + "\n" + c_driver(fn))
         cbin = os.path.join(td, "orig")
         cc = subprocess.run(["gcc", "-O0", "-fwrapv", "-w", "-o", cbin, cpath],
                             capture_output=True, text=True)

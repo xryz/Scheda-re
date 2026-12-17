@@ -61,6 +61,14 @@ harnesses (60/60 add/div/mod/bits/logic/compound, 19/19 ifelse, 15/15 cast/wrapu
 with one timeout-skip; div/mod by zero: C SIGFPE, Zig panic — both abort, counted equal).
 43 tests green.
 
+**S5 first slice — decompiler front-end (2026-12-17).** `from_decompiler.py` normalises
+Ghidra-style output (comments, WARNING lines, calling-convention qualifiers, width aliases:
+`undefined4 -> uint32_t`, `uint -> uint32_t`, `ulong -> uint64_t`, `byte -> uint8_t`, …) and
+hands it to the C front-end. `python3 -m cleartext_re.cli from-decompiled examples/ghidra_sample.c
+--emit python`. Two samples (`ghidra_sample.c`, `ghidra_alias.c`) pass the C and Zig differential
+harnesses against their normalised C; pointers in decompiler output are still refused.
+48 tests green.
+
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same
 inputs for both and compares stdout + exit code. Original is the oracle:
