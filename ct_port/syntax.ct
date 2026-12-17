@@ -139,3 +139,11 @@ To ct name:
   If all_valid:
     Set result to join text using parts and " ".
   return result.
+
+Export phrase for operator.
+Export level of operator.
+Export ct type.
+Export ct name.
+Export is letter code.
+Export is alnum code.
+Export word is valid.

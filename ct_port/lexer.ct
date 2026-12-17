@@ -1,0 +1,179 @@
+using core.
+using reverse.
+
+To is space code:
+  expect code as integer.
+  Set result to false.
+  If code is equal to 32:
+    Set result to true.
+  If code is equal to 9:
+    Set result to true.
+  If code is equal to 10:
+    Set result to true.
+  If code is equal to 13:
+    Set result to true.
+  return result.
+
+To is digit code:
+  expect code as integer.
+  Set low to at least using code and 48.
+  Set high to at most using code and 57.
+  return both using low and high.
+
+To is number code:
+  expect code as integer.
+  Set digit to is digit code using code.
+  If digit:
+    return true.
+  If code is equal to 46:
+    return true.
+  If code is equal to 120:
+    return true.
+  If code is equal to 88:
+    return true.
+  Set low to at least using code and 97.
+  Set high to at most using code and 102.
+  Set lhex to both using low and high.
+  If lhex:
+    return true.
+  Set ulow to at least using code and 65.
+  Set uhigh to at most using code and 70.
+  return both using ulow and uhigh.
+
+To is ident start code:
+  expect code as integer.
+  Set low to at least using code and 65.
+  Set high to at most using code and 90.
+  Set upper to both using low and high.
+  If upper:
+    return true.
+  Set llow to at least using code and 97.
+  Set lhigh to at most using code and 122.
+  Set lower to both using llow and lhigh.
+  If lower:
+    return true.
+  return code is equal to 95.
+
+To is ident code:
+  expect code as integer.
+  Set start to is ident start code using code.
+  If start:
+    return true.
+  return is digit code using code.
+
+To is two char op:
+  expect pair as string.
+  If pair is equal to "<<":
+    return true.
+  If pair is equal to ">>":
+    return true.
+  If pair is equal to "<=":
+    return true.
+  If pair is equal to ">=":
+    return true.
+  If pair is equal to "==":
+    return true.
+  If pair is equal to "!=":
+    return true.
+  If pair is equal to "&&":
+    return true.
+  return pair is equal to "||".
+
+To is one char op:
+  expect ch as string.
+  Set ops to "+-*/%&|^~!<>=,;:?(){}[].".
+  return text contains using ops and ch.
+
+To number token from:
+  expect text as string.
+  expect pos as number.
+  Set n to length of using text.
+  If at least using pos and n:
+    return "".
+  Set next to pos plus 1.
+  Set ch to slice of using text and pos and next.
+  Set code to character code using ch.
+  Set ok to is number code using code.
+  If negate using ok:
+    return "".
+  Set more to number token from using text and next.
+  return text together using ch and more.
+
+To ident token from:
+  expect text as string.
+  expect pos as number.
+  Set n to length of using text.
+  If at least using pos and n:
+    return "".
+  Set next to pos plus 1.
+  Set ch to slice of using text and pos and next.
+  Set code to character code using ch.
+  Set ok to is ident code using code.
+  If negate using ok:
+    return "".
+  Set more to ident token from using text and next.
+  return text together using ch and more.
+
+To tokenize from:
+  expect text as string.
+  expect pos as number.
+  Set n to length of using text.
+  If at least using pos and n:
+    return "".
+  Set next to pos plus 1.
+  Set ch to slice of using text and pos and next.
+  Set code to character code using ch.
+  Set space to is space code using code.
+  If space:
+    return tokenize from using text and next.
+  Set digit to is digit code using code.
+  If digit:
+    Set tok to number token from using text and pos.
+    Set size to length of using tok.
+    Set end to pos plus size.
+    Set rest to tokenize from using text and end.
+    If rest is equal to "":
+      return tok.
+    Set joined to text together using tok and " ".
+    return text together using joined and rest.
+  Set ident to is ident start code using code.
+  If ident:
+    Set tok to ident token from using text and pos.
+    Set size to length of using tok.
+    Set end to pos plus size.
+    Set rest to tokenize from using text and end.
+    If rest is equal to "":
+      return tok.
+    Set joined to text together using tok and " ".
+    return text together using joined and rest.
+  Set after to pos plus 2.
+  Set pair to slice of using text and pos and after.
+  Set two to is two char op using pair.
+  If two:
+    Set rest to tokenize from using text and after.
+    If rest is equal to "":
+      return pair.
+    Set joined to text together using pair and " ".
+    return text together using joined and rest.
+  Set one to is one char op using ch.
+  If one:
+    Set rest to tokenize from using text and next.
+    If rest is equal to "":
+      return ch.
+    Set joined to text together using ch and " ".
+    return text together using joined and rest.
+  return "!ERROR".
+
+To tokenize text:
+  expect text as string.
+  return tokenize from using text and 0.
+
+Export is space code.
+Export is digit code.
+Export is number code.
+Export is ident start code.
+Export is ident code.
+Export is two char op.
+Export is one char op.
+Export tokenize from.
+Export tokenize text.

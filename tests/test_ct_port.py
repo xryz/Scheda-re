@@ -5,7 +5,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from ct_port_harness import check_syntax  # noqa: E402
+from ct_port_harness import check_lexer, check_syntax  # noqa: E402
 
 
 class CtPort(unittest.TestCase):
@@ -13,6 +13,11 @@ class CtPort(unittest.TestCase):
         passed, failed = check_syntax(os.path.join(ROOT, "ct_port", "syntax.ct"))
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 60)
+
+    def test_lexer_matches_python(self):
+        passed, failed = check_lexer(os.path.join(ROOT, "ct_port", "lexer.ct"))
+        self.assertEqual(failed, 0)
+        self.assertGreaterEqual(passed, 30)
 
 
 if __name__ == "__main__":

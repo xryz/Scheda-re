@@ -75,6 +75,30 @@ def check_syntax(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     return passed, failed
 
 
+def check_lexer(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re.from_c import tokenize, ParseError
+    ns = load_ct_module(ct_path)
+    fn = ns["tokenize_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    passed = failed = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+        try:
+            want = " ".join(tok.text for tok in tokenize(src))
+        except ParseError:
+            want = "!ERROR"
+        got = fn(src)
+        if got == want:
+            passed += 1
+        else:
+            failed += 1
+            if verbose or failed <= 3:
+                print(f"  MISMATCH lexer {name}: ct={got[:120]!r} py={want[:120]!r}")
+    return passed, failed
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0
