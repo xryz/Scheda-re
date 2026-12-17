@@ -17,7 +17,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cleartext_re import emit, parse_function  # noqa: E402
 from cleartext_re.emit_zig import zty  # noqa: E402
-from diff_harness import driver as c_driver, test_inputs  # noqa: E402
+from diff_harness import _struct_fields, driver as c_driver, test_inputs  # noqa: E402
 
 ZIG = shutil.which("zig") or ("/opt/zig/zig" if os.path.exists("/opt/zig/zig") else None)
 
@@ -29,14 +29,25 @@ def zig_driver(fn) -> str:
              "    const stdout = std.io.getStdOut().writer();"]
     names = []
     for i, p in enumerate(fn.parameters):
-        t = zty(p.type_name)
         n = f"a{i}"
         names.append(n)
-        lines.append(f"    const {n} = try std.fmt.parseInt({t}, it.next().?, 10);")
+        if p.type_name.startswith("struct "):
+            t = zty(p.type_name)
+            lines.append(f"    var {n}: {t} = undefined;")
+            for fname, ftype in _struct_fields(fn, p.type_name):
+                lines.append(f"    {n}.{fname} = try std.fmt.parseInt({zty(ftype)}, it.next().?, 10);")
+        else:
+            lines.append(f"    const {n} = try std.fmt.parseInt({zty(p.type_name)}, it.next().?, 10);")
     call = f"{fn.symbol_name}(" + ", ".join(names) + ")"
     if ret == "void":
         lines.append(f"    {call};")
         lines.append('    try stdout.print("ok\\n", .{});')
+    elif getattr(fn, "return_type", "").startswith("struct "):
+        fields = _struct_fields(fn, fn.return_type)
+        lines.append(f"    const r = {call};")
+        fmt = " ".join("{d}" for _ in fields) + "\\n"
+        args = ", ".join(f"r.{f}" for f, _ in fields)
+        lines.append(f'    try stdout.print("{fmt}", .{{{args}}});')
     else:
         lines.append(f"    const r = {call};")
         lines.append('    try stdout.print("{d}\\n", .{r});')

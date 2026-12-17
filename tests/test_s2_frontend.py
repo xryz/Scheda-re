@@ -82,6 +82,17 @@ class Frontend(unittest.TestCase):
         with self.assertRaises(ParseError):
             parse_function("int f(int a){ int *p; return a; }")
 
+    def test_struct_param_and_return(self):
+        ns = {}
+        exec(emit(parse_function(open(os.path.join(EX, "structparam.c")).read()), "python"), ns)
+        p = ns["Point"]()
+        p.x, p.y = 3, 4
+        self.assertEqual(ns["point_sum"](p), 7)
+        ns2 = {}
+        exec(emit(parse_function(open(os.path.join(EX, "structret.c")).read()), "python"), ns2)
+        r = ns2["make_point"](3)
+        self.assertEqual((r.x, r.y), (3, 6))
+
     def test_struct_field_read_write(self):
         src = open(os.path.join(EX, "struct.c")).read()
         self.assertEqual(run_py(src, "sum_fields", 3, 4), 8)
@@ -95,7 +106,7 @@ class Frontend(unittest.TestCase):
     def test_differential_new_examples(self):
         for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
                   "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
-                  "ternary.c", "initlist.c", "dowhile.c"]:
+                  "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

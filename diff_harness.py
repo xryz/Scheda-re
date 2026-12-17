@@ -31,32 +31,53 @@ _INT_RANGES = {
 }
 
 
+def _struct_fields(fn, tname):
+    for sn, fields in getattr(fn, "structs", ()):
+        if f"struct {sn}" == tname:
+            return list(fields)
+    raise ValueError(f"unknown struct {tname!r}")
+
+
 def driver(fn: REFunction) -> str:
-    ret = getattr(fn, "return_type", "int32")
     from cleartext_re.emit_c import ctype
+    ret = getattr(fn, "return_type", "int32")
     params = fn.parameters
     proto = f"{ctype(ret)} {fn.symbol_name}(" + ", ".join(f"{ctype(p.type_name)}" for p in params) + ");"
     lines = ["#include <stdio.h>", "#include <stdlib.h>", "#include <stdint.h>", proto,
-             "int main(int argc, char **argv) {", "    if (argc < %d) return 2;" % (len(params) + 1)]
+             "int main(int argc, char **argv) {", "    if (argc < 2) return 2;"]
     names = []
+    idx = 1
     for i, p in enumerate(params):
-        t = p.type_name
         n = f"a{i}"
         names.append(n)
-        if t.startswith("float"):
-            lines.append(f"    {ctype(t)} {n} = ({ctype(t)})strtod(argv[{i + 1}], 0);")
+        t = p.type_name
+        if t.startswith("struct "):
+            lines.append(f"    {ctype(t)} {n};")
+            for fname, ftype in _struct_fields(fn, t):
+                conv = "(double)strtod" if ftype.startswith("float") else "(long long)strtoll"
+                lines.append(f"    {n}.{fname} = ({ctype(ftype)}){conv}(argv[{idx}], 0, 0);")
+                idx += 1
+        elif t.startswith("float"):
+            lines.append(f"    {ctype(t)} {n} = ({ctype(t)})strtod(argv[{idx}], 0);")
+            idx += 1
         elif t.startswith("uint64"):
-            lines.append(f"    {ctype(t)} {n} = ({ctype(t)})strtoull(argv[{i + 1}], 0, 0);")
+            lines.append(f"    {ctype(t)} {n} = ({ctype(t)})strtoull(argv[{idx}], 0, 0);")
+            idx += 1
         else:
-            lines.append(f"    {ctype(t)} {n} = ({ctype(t)})strtoll(argv[{i + 1}], 0, 0);")
+            lines.append(f"    {ctype(t)} {n} = ({ctype(t)})strtoll(argv[{idx}], 0, 0);")
+            idx += 1
     call = f"{fn.symbol_name}(" + ", ".join(names) + ")"
     if ret == "void":
         lines.append(f"    {call};")
         lines.append('    printf("ok\\n");')
+    elif ret.startswith("struct "):
+        lines.append(f"    {ctype(ret)} r = {call};")
+        fields = _struct_fields(fn, ret)
+        fmt = " ".join("%lld" for _ in fields) + "\\n"
+        args = ", ".join(f"(long long)r.{f}" for f, _ in fields)
+        lines.append(f'    printf("{fmt}", {args});')
     elif ret.startswith("float"):
         lines.append(f'    printf("%.9g\\n", (double){call});')
-    elif ret.startswith("uint64"):
-        lines.append(f'    printf("%llu\\n", (unsigned long long){call});')
     elif ret.startswith("uint"):
         lines.append(f'    printf("%llu\\n", (unsigned long long){call});')
     else:
@@ -67,12 +88,17 @@ def driver(fn: REFunction) -> str:
 
 
 def test_inputs(fn: REFunction, rng: random.Random) -> list[list[str]]:
-    cases: list[list[str]] = []
-    base: list[dict] = [{}]
+    """Input rows for the driver: one column per scalar arg, one per struct field."""
     edge = [0, 1, -1, 2, 7, 10, -7, -100, 255, 300, 65535, 2147483647, -2147483648]
-    # per-parameter value pools
     pools = []
     for p in fn.parameters:
+        if p.type_name.startswith("struct "):
+            for _, ftype in _struct_fields(fn, p.type_name):
+                lo, hi = _INT_RANGES.get(ftype, (-1000, 1000))
+                pool = [v for v in edge if lo <= v <= hi]
+                pool += [rng.randint(max(lo, -1000), min(hi, 1000)) for _ in range(3)]
+                pools.append(pool)
+            continue
         lo, hi = _INT_RANGES.get(p.type_name, (-1000, 1000))
         if p.type_name.startswith("float"):
             pool = [0.0, 1.0, -1.0, 0.5, 2.5]
@@ -80,7 +106,6 @@ def test_inputs(fn: REFunction, rng: random.Random) -> list[list[str]]:
             pool = [v for v in edge if lo <= v <= hi]
             pool += [rng.randint(max(lo, -1000), min(hi, 1000)) for _ in range(6)]
         pools.append(pool)
-    # small cartesian product up to 60 cases
     cases = [[]]
     for pool in pools:
         cases = [c + [str(v)] for c in cases for v in pool]
