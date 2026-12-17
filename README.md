@@ -317,3 +317,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   over every statement of the STMT_CASES snippets. 66 tests green.
 - Not yet ported: single-exit lowering (`_has_return`/`_terminates`/`_emit_tail`) and the `emit()`
   entry (function header + body).
+
+
+## `.ct` port: single-exit lowering (2026-12-17)
+
+- `ct_port/emit_stmt.ct` gained `stmt end from`, `has return *`, `terminates *`, `seq end from`,
+  `tokens slice text`, `emit tail seq from` (single-exit `Set result to …` lowering with
+  synthetic `If 1` flattening, combined `otherwise + rest` blocks, refusal of partial-return If),
+  and entry `emit tail text`.
+- `ct_port_harness.py` `check_emit_tail`: **29/29 example functions equal** to Python
+  `_CtEmitter._emit_tail`; `check_emit_stmt` still 82/82. 67 tests green.

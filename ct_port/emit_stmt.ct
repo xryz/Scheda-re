@@ -4,6 +4,7 @@ use syntax.
 use emit_expr.
 
 Export emit stmt text.
+Export emit tail text.
 Export emit stmt from.
 
 To join stmt lines:
@@ -153,6 +154,289 @@ To emit stmt from:
     return {"out": acc4, "next": next_f}.
   Set dead to halt using "ClearText target cannot express statement".
   return {"out": "", "next": pos}.
+
+To join text part:
+  expect a as string.
+  expect b as string.
+  Set ae to a is equal to "".
+  If ae:
+    return b.
+  Set be to b is equal to "".
+  If be:
+    return a.
+  Set sp to text together using a and " ".
+  return text together using sp and b.
+
+To tokens slice text:
+  expect toks as iterable[string].
+  expect start as number.
+  expect stop as number.
+  Set out to "".
+  Set has to start is less than stop.
+  If has:
+    Set last to stop minus 1.
+    Set idxs to range numbers using start and last.
+    Repeat for each i in idxs:
+      Set t to item at using toks and i.
+      Set out to join token to using out and t.
+  return out.
+
+To stmt end from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect depth as number.
+  Set tok to item at using toks and pos.
+  Set nd to depth.
+  Set is_open to tok is equal to "(".
+  If is_open:
+    Set nd to depth plus 1.
+  Set is_close to tok is equal to ")".
+  If is_close:
+    Set nd to depth minus 1.
+  Set after to pos plus 1.
+  Set done to nd is equal to 0.
+  If done:
+    return after.
+  return stmt end from using toks and after and nd.
+
+To seq end from:
+  expect toks as iterable[string].
+  expect start as number.
+  Set tok to item at using toks and start.
+  Set done to tok is equal to ")".
+  If done:
+    return start.
+  Set after to stmt end from using toks and start and 0.
+  return seq end from using toks and after.
+
+To block is empty:
+  expect toks as iterable[string].
+  expect block_pos as number.
+  Set p2 to block_pos plus 2.
+  Set tok to item at using toks and p2.
+  return tok is equal to ")".
+
+To is synthetic cond:
+  expect toks as iterable[string].
+  expect cond_pos as number.
+  Set __q1 to cond_pos plus 2.
+  Set ckind to item at using toks and __q1.
+  Set is_int to ckind is equal to "int".
+  If negate using is_int:
+    return false.
+  Set __q2 to cond_pos plus 3.
+  Set cval to item at using toks and __q2.
+  return cval is equal to "1".
+
+To has return stmt:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set __q3 to pos plus 1.
+  Set kind to item at using toks and __q3.
+  Set is_ret to kind is equal to "return".
+  If is_ret:
+    return true.
+  Set is_if to kind is equal to "if".
+  If negate using is_if:
+    return false.
+  Set cond_pos to pos plus 2.
+  Set then_pos to stmt end from using toks and cond_pos and 0.
+  Set else_pos to stmt end from using toks and then_pos and 0.
+  Set __q4 to then_pos plus 2.
+  Set ht to has return seq using toks and __q4.
+  Set ht_b to both using ht and true.
+  If ht_b:
+    return true.
+  Set __q5 to else_pos plus 2.
+  Set he to has return seq using toks and __q5.
+  Set he_b to both using he and true.
+  return he_b.
+
+To has return seq:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set tok to item at using toks and pos.
+  Set end to tok is equal to ")".
+  If end:
+    return false.
+  Set r to has return stmt using toks and pos.
+  Set rb to both using r and true.
+  If rb:
+    return true.
+  Set after to stmt end from using toks and pos and 0.
+  return has return seq using toks and after.
+
+To has return block:
+  expect toks as iterable[string].
+  expect block_pos as number.
+  Set __q6 to block_pos plus 2.
+  return has return seq using toks and __q6.
+
+To terminates stmt:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set __q7 to pos plus 1.
+  Set kind to item at using toks and __q7.
+  Set is_ret to kind is equal to "return".
+  If is_ret:
+    return true.
+  Set is_if to kind is equal to "if".
+  If negate using is_if:
+    return false.
+  Set cond_pos to pos plus 2.
+  Set synth to is synthetic cond using toks and cond_pos.
+  Set then_pos to stmt end from using toks and cond_pos and 0.
+  Set else_pos to stmt end from using toks and then_pos and 0.
+  Set __q8 to then_pos plus 2.
+  Set tt to terminates seq using toks and __q8.
+  Set tbool to both using tt and true.
+  If synth:
+    return tbool.
+  If negate using tbool:
+    return false.
+  Set else_empty to block is empty using toks and else_pos.
+  If else_empty:
+    return false.
+  Set __q9 to else_pos plus 2.
+  Set et to terminates seq using toks and __q9.
+  Set ebool to both using et and true.
+  return ebool.
+
+To terminates seq:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set tok to item at using toks and pos.
+  Set end to tok is equal to ")".
+  If end:
+    return false.
+  Set r to terminates stmt using toks and pos.
+  Set rb to both using r and true.
+  If rb:
+    return true.
+  Set after to stmt end from using toks and pos and 0.
+  return terminates seq using toks and after.
+
+To terminates block:
+  expect toks as iterable[string].
+  expect block_pos as number.
+  Set __q10 to block_pos plus 2.
+  return terminates seq using toks and __q10.
+
+To emit tail seq from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect pad as string.
+  Set marked to map put using state and "indent" and pad.
+  Set tok to item at using toks and pos.
+  Set done to tok is equal to ")".
+  If done:
+    Set after_done to pos plus 1.
+    return {"out": "", "next": after_done, "falls": true}.
+  Set __q11 to pos plus 1.
+  Set kind to item at using toks and __q11.
+  Set after_stmt to stmt end from using toks and pos and 0.
+  Set is_ret to kind is equal to "return".
+  If is_ret:
+    Set arg_pos to pos plus 2.
+    Set arg_tok to item at using toks and arg_pos.
+    Set bare to arg_tok is equal to ")".
+    If bare:
+      Set dead to halt using "return has no ClearText form".
+    Set em to emit node from using toks and arg_pos and state and 0.
+    Set text to em["text"].
+    Set pre to em["pre"].
+    Set a to text together using pad and "Set result to ".
+    Set b to text together using a and text.
+    Set line to text together using b and ".".
+    Set out to join stmt lines using pre and line.
+    return {"out": out, "next": after_stmt, "falls": false}.
+  Set is_if to kind is equal to "if".
+  If is_if:
+    Set cond_pos to pos plus 2.
+    Set synth to is synthetic cond using toks and cond_pos.
+    Set then_pos to stmt end from using toks and cond_pos and 0.
+    Set else_pos to stmt end from using toks and then_pos and 0.
+    Set pad2 to text together using pad and "  ".
+    If synth:
+      Set __q12 to then_pos plus 2.
+      Set tb to emit tail seq from using toks and __q12 and state and pad.
+      Set tb_out to tb["out"].
+      Set tb_next to tb["next"].
+      Set tb_falls to tb["falls"].
+      Set f1 to both using tb_falls and true.
+      If negate using f1:
+        return {"out": tb_out, "next": tb_next, "falls": false}.
+      Set rest to emit tail seq from using toks and after_stmt and state and pad.
+      Set r_out to rest["out"].
+      Set r_falls to rest["falls"].
+      Set r_next to rest["next"].
+      Set out2 to join stmt lines using tb_out and r_out.
+      return {"out": out2, "next": r_next, "falls": r_falls}.
+    Set has_t to has return block using toks and then_pos.
+    Set has_e to has return block using toks and else_pos.
+    Set has to either using has_t and has_e.
+    If negate using has:
+      Set em to emit stmt from using toks and pos and state and pad.
+      Set em_out to em["out"].
+      Set em_next to em["next"].
+      Set rest to emit tail seq from using toks and em_next and state and pad.
+      Set r_out to rest["out"].
+      Set r_falls to rest["falls"].
+      Set r_next to rest["next"].
+      Set out2 to join stmt lines using em_out and r_out.
+      return {"out": out2, "next": r_next, "falls": r_falls}.
+    Set term_t to terminates block using toks and then_pos.
+    Set tt to both using term_t and true.
+    If negate using tt:
+      Set dead to halt using "If whose branch returns on some paths only has no single-exit ClearText form".
+    Set em_c to emit node from using toks and cond_pos and state and 0.
+    Set cond_text to em_c["text"].
+    Set cpre to em_c["pre"].
+    Set __q13 to then_pos plus 2.
+    Set then_r to emit tail seq from using toks and __q13 and state and pad2.
+    Set then_out to then_r["out"].
+    Set rest_end to seq end from using toks and after_stmt.
+    Set else_end to stmt end from using toks and else_pos and 0.
+    Set else_last to else_end minus 1.
+    Set __q14 to else_pos plus 2.
+    Set else_inner to tokens slice text using toks and __q14 and else_last.
+    Set rest_inner to tokens slice text using toks and after_stmt and rest_end.
+    Set combined_text to join text part using else_inner and rest_inner.
+    Set no_combined to combined_text is equal to "".
+    Set h1 to text together using pad and "If ".
+    Set h2 to text together using h1 and cond_text.
+    Set if_line to text together using h2 and ":".
+    Set acc1 to join stmt lines using cpre and if_line.
+    Set acc2 to join stmt lines using acc1 and then_out.
+    If no_combined:
+      return {"out": acc2, "next": after_stmt, "falls": false}.
+    Set wrap_pre to text together using "( block " and combined_text.
+    Set wrap to text together using wrap_pre and " )".
+    Set ctoks to split text using wrap and " ".
+    Set cb to emit tail seq from using ctoks and 2 and state and pad2.
+    Set cb_out to cb["out"].
+    Set o_line to text together using pad and "Otherwise:".
+    Set acc3 to join stmt lines using acc2 and o_line.
+    Set acc4 to join stmt lines using acc3 and cb_out.
+    return {"out": acc4, "next": after_stmt, "falls": false}.
+  Set em to emit stmt from using toks and pos and state and pad.
+  Set em_out to em["out"].
+  Set em_next to em["next"].
+  Set rest to emit tail seq from using toks and em_next and state and pad.
+  Set r_out to rest["out"].
+  Set r_falls to rest["falls"].
+  Set r_next to rest["next"].
+  Set out2 to join stmt lines using em_out and r_out.
+  return {"out": out2, "next": r_next, "falls": r_falls}.
+
+To emit tail text:
+  expect block_sexpr as string.
+  expect pad as string.
+  Set toks to sexpr tokens using block_sexpr.
+  Set state to {"n": 0, "indent": pad}.
+  Set r to emit tail seq from using toks and 2 and state and pad.
+  return r["out"].
 
 To emit stmt text:
   expect stmt_sexpr as string.

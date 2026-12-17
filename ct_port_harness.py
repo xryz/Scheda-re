@@ -445,6 +445,43 @@ def check_emit_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     return passed, failed
 
 
+def check_emit_tail(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re import parse_function
+    from cleartext_re.emit_ct import _CtEmitter, ct_type
+    from cleartext_re.ir import UnsafeConstruct
+    ns = load_ct_module(ct_path)
+    fn = ns["emit_tail_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    passed = failed = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+        try:
+            f = parse_function(src)
+            sexpr = _stmt_block_sx(f.body)
+        except Exception:  # noqa: BLE001
+            continue
+        try:
+            em = _CtEmitter(f)
+            em.out = []
+            em._emit_tail(f.body, 1)
+            want = "\n".join(em.out)
+        except UnsafeConstruct:
+            want = "ERR"
+        try:
+            got = fn(sexpr, "  ")
+        except Exception:  # noqa: BLE001
+            got = "ERR"
+        if got == want:
+            passed += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH tail {name}: ct={got!r} py={want!r}")
+    return passed, failed
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0
