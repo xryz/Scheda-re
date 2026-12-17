@@ -475,3 +475,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   result is wrapped at its width (`wrap unsigned using tmp and 32`). Verified via gcc oracle:
   bits.c 60/60, wrapu.c 12/12, compound.c 60/60, 0 mismatches. `ct_port/syntax.ct` accepts
   uint types; parity retained (expr 36/36, tail 29/29, func 29/29). 80 tests green.
+
+
+## `.ct` emitter: casts (2026-12-17)
+
+- `RECast` lowers: same type identity; to boolean via `differs using a and 0`; to float via
+  `number from integer` (with `integer from boolean` when needed); to uintN via
+  `integer from number`/`integer from boolean` then `wrap unsigned using a and N`; to signed via
+  those then `wrap signed using a and N`. Pointer/array/struct casts stay refused.
+  Core `reverse.toml` gained `integer from number` (`int(x)`) and `number from integer` (`float(x)`).
+  Verified: cast.c 12/12, castfloat.c 5/5 vs gcc oracle; ct_port parity kept (31/31 etc). 80 tests.

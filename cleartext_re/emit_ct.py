@@ -18,7 +18,10 @@ without changing the program, and refuses the rest with `UnsafeConstruct`:
 
   unsigned integer types map to `integer` and are wrapped: parameters at entry and every
            unsigned arithmetic result go through `wrap unsigned using x and <bits>`.
-  refused  casts, arrays, structs, pointers,
+  casts  between integer/float/boolean types lower through the reverse library
+           (`integer from number`, `number from integer`, `integer from boolean`, wrap signed/unsigned);
+           pointer/array/struct casts are refused.
+  refused  arrays, structs, pointers,
            `while`/`for`/`do` (ClearText has only Repeat-for-each), `break`/`continue`,
            ternary, zero-arg calls.
 
@@ -32,7 +35,7 @@ are flattened; every other integer condition is refused because ClearText requir
 from __future__ import annotations
 
 from .ir import (
-    RECall, REAssign, REBinary, RETernary,
+    RECall, REAssign, REBinary, RECast, RETernary,
     REReference, RERaw, REFunction, REUnary,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
     UnsafeConstruct,
@@ -210,6 +213,38 @@ class _CtEmitter:
                 tmp = self._hoist_text(f"{zero} minus {a}")
                 return self._wrap_uint(e, tmp)
             raise UnsafeConstruct(f"unary {e.operator!r} has no ClearText form")
+        if isinstance(e, RECast):
+            rt = getattr(e, "resolved_type", "")
+            ot = getattr(e.operand, "resolved_type", "")
+            if ("*" in rt or "[" in rt or rt.startswith("struct ")
+                    or rt in ("", "unknown")):
+                raise UnsafeConstruct(f"casts to {rt!r} have no ClearText form")
+            a = self._simple(e.operand)
+            if rt == ot:
+                return a
+            if rt in ("boolean", "bool"):
+                self._reverse = True
+                return self._hoist_text(f"differs using {a} and 0")
+            if rt.startswith("float"):
+                self._reverse = True
+                if ot in ("boolean", "bool"):
+                    a = self._hoist_text(f"integer from boolean using {a}")
+                return self._hoist_text(f"number from integer using {a}")
+            if rt.startswith("uint"):
+                self._reverse = True
+                if ot.startswith("float"):
+                    a = self._hoist_text(f"integer from number using {a}")
+                elif ot in ("boolean", "bool"):
+                    a = self._hoist_text(f"integer from boolean using {a}")
+                return self._hoist_text(f"wrap unsigned using {a} and {rt[4:]}")
+            if rt.startswith("int"):
+                self._reverse = True
+                if ot.startswith("float"):
+                    a = self._hoist_text(f"integer from number using {a}")
+                elif ot in ("boolean", "bool"):
+                    a = self._hoist_text(f"integer from boolean using {a}")
+                return self._hoist_text(f"wrap signed using {a} and {rt[3:]}")
+            raise UnsafeConstruct(f"casts to {rt!r} have no ClearText form")
         if isinstance(e, RECall):
             if not e.args:
                 raise UnsafeConstruct("zero-argument call has no ClearText phrase form")

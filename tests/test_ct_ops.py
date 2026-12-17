@@ -73,6 +73,10 @@ class CtOps(unittest.TestCase):
          [(0,), (7,), (-1,)], lambda a: (a + 1) % 2 ** 32),
         ("unsigned int mix(unsigned int a, unsigned int b) { a ^= b; a |= 3; a <<= 1; b >>= 1; a += b; return a; }",
          "mix", [(0, -1), (5, 9)], None),
+        ("int narrow(unsigned int a) { return (unsigned char)a; }", "narrow",
+         [(0,), (300,), (256 + 7,)], lambda a: (a % 2 ** 32) % 256),
+        ("int toi(double x) { return (int)x; }", "toi",
+         [(2.9,), (-2.9,)], lambda x: int(x)),
     ]
 
     def test_ops_via_ct(self):

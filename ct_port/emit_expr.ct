@@ -343,6 +343,222 @@ To emit node from:
     Set a to text together using cname and " using ".
     Set text to text together using a and args_text.
     return {"pre": "", "text": text, "next": after_call, "level": 99}.
+  Set is_cast to kind is equal to "cast".
+  If is_cast:
+    Set opos to pos plus 3.
+    Set otyp_pos to opos plus 1.
+    Set otyp to item at using toks and otyp_pos.
+    Set cast_bad to false.
+    Set tc_contains to text contains using typ and "*".
+    Set tc_arr to text contains using typ and "[".
+    Set tc_head to slice of using typ and 0 and 7.
+    Set tc_struct to tc_head is equal to "struct ".
+    If tc_contains:
+      Set cast_bad to true.
+    If tc_arr:
+      Set cast_bad to true.
+    If tc_struct:
+      Set cast_bad to true.
+    If typ is equal to "":
+      Set cast_bad to true.
+    If typ is equal to "unknown":
+      Set cast_bad to true.
+    If cast_bad:
+      Set dead to halt using "casts to type have no ClearText form".
+    Set op_r to arg from using toks and opos and state.
+    Set pre0 to op_r["pre"].
+    Set a0 to op_r["text"].
+    Set after_c to op_r["next"] plus 1.
+    Set a to a0.
+    Set result_c to a.
+    Set pre_c to pre0.
+    If typ is equal to otyp:
+      return {"pre": pre_c, "text": result_c, "next": after_c, "level": 99}.
+    Set t_boolp to false.
+    If typ is equal to "boolean":
+      Set t_boolp to true.
+    Set o_boolp to false.
+    If otyp is equal to "boolean":
+      Set o_boolp to true.
+    If typ is equal to "bool":
+      Set t_boolp to true.
+    If otyp is equal to "bool":
+      Set o_boolp to true.
+    Set t_h4 to slice of using typ and 0 and 4.
+    Set t_h5 to slice of using typ and 0 and 5.
+    Set t_h3 to slice of using typ and 0 and 3.
+    Set t_floatp to t_h5 is equal to "float".
+    Set o_h5 to slice of using otyp and 0 and 5.
+    Set o_floatp to o_h5 is equal to "float".
+    Set t_uintp to t_h4 is equal to "uint".
+    Set t_intp to t_h3 is equal to "int".
+    If t_boolp:
+      Set marked to map put using state and "rev" and 1.
+      Set ctext to text together using "differs using " and a.
+      Set ctext2 to text together using ctext and " and 0".
+      Set hrc to hoist text using ctext2 and state.
+      Set pre_c to join lines using pre_c and hrc["pre"].
+      return {"pre": pre_c, "text": hrc["text"], "next": after_c, "level": 99}.
+    If t_floatp:
+      Set marked to map put using state and "rev" and 1.
+      If o_boolp:
+        Set ib1 to text together using "integer from boolean using " and a.
+        Set hri to hoist text using ib1 and state.
+        Set pre_c to join lines using pre_c and hri["pre"].
+        Set a to hri["text"].
+      Set nf1 to text together using "number from integer using " and a.
+      Set hrf to hoist text using nf1 and state.
+      Set pre_c to join lines using pre_c and hrf["pre"].
+      return {"pre": pre_c, "text": hrf["text"], "next": after_c, "level": 99}.
+    If t_uintp:
+      Set marked to map put using state and "rev" and 1.
+      If o_floatp:
+        Set i1 to text together using "integer from number using " and a.
+        Set hri2 to hoist text using i1 and state.
+        Set pre_c to join lines using pre_c and hri2["pre"].
+        Set a to hri2["text"].
+      If o_boolp:
+        Set ib2 to text together using "integer from boolean using " and a.
+        Set hri3 to hoist text using ib2 and state.
+        Set pre_c to join lines using pre_c and hri3["pre"].
+        Set a to hri3["text"].
+      Set tlen to length of using typ.
+      Set ubits to slice of using typ and 4 and tlen.
+      Set uw1 to text together using "wrap unsigned using " and a.
+      Set uw2 to text together using uw1 and " and ".
+      Set uw3 to text together using uw2 and ubits.
+      Set hrw to hoist text using uw3 and state.
+      Set pre_c to join lines using pre_c and hrw["pre"].
+      return {"pre": pre_c, "text": hrw["text"], "next": after_c, "level": 99}.
+    If t_intp:
+      Set marked to map put using state and "rev" and 1.
+      If o_floatp:
+        Set i2 to text together using "integer from number using " and a.
+        Set hri4 to hoist text using i2 and state.
+        Set pre_c to join lines using pre_c and hri4["pre"].
+        Set a to hri4["text"].
+      If o_boolp:
+        Set ib3 to text together using "integer from boolean using " and a.
+        Set hri5 to hoist text using ib3 and state.
+        Set pre_c to join lines using pre_c and hri5["pre"].
+        Set a to hri5["text"].
+      Set tlen2 to length of using typ.
+      Set sbits to slice of using typ and 3 and tlen2.
+      Set sw1 to text together using "wrap signed using " and a.
+      Set sw2 to text together using sw1 and " and ".
+      Set sw3 to text together using sw2 and sbits.
+      Set hrw2 to hoist text using sw3 and state.
+      Set pre_c to join lines using pre_c and hrw2["pre"].
+      return {"pre": pre_c, "text": hrw2["text"], "next": after_c, "level": 99}.
+    Set dead to halt using "casts have no ClearText form".
+  Set is_cast to kind is equal to "cast".
+  If is_cast:
+    Set opos to pos plus 3.
+    Set otyp_pos to opos plus 1.
+    Set otyp to item at using toks and otyp_pos.
+    Set cast_bad to false.
+    Set tc_contains to text contains using typ and "*".
+    Set tc_arr to text contains using typ and "[".
+    Set tc_head to slice of using typ and 0 and 7.
+    Set tc_struct to tc_head is equal to "struct ".
+    If tc_contains:
+      Set cast_bad to true.
+    If tc_arr:
+      Set cast_bad to true.
+    If tc_struct:
+      Set cast_bad to true.
+    If typ is equal to "":
+      Set cast_bad to true.
+    If typ is equal to "unknown":
+      Set cast_bad to true.
+    If cast_bad:
+      Set dead to halt using "casts to type have no ClearText form".
+    Set op_r to arg from using toks and opos and state.
+    Set pre0 to op_r["pre"].
+    Set a0 to op_r["text"].
+    Set after_c to op_r["next"] plus 1.
+    Set a to a0.
+    Set result_c to a.
+    Set pre_c to pre0.
+    If typ is equal to otyp:
+      return {"pre": pre_c, "text": result_c, "next": after_c, "level": 99}.
+    Set t_boolp to false.
+    If typ is equal to "boolean":
+      Set t_boolp to true.
+    Set o_boolp to false.
+    If otyp is equal to "boolean":
+      Set o_boolp to true.
+    If typ is equal to "bool":
+      Set t_boolp to true.
+    If otyp is equal to "bool":
+      Set o_boolp to true.
+    Set t_h4 to slice of using typ and 0 and 4.
+    Set t_h5 to slice of using typ and 0 and 5.
+    Set t_h3 to slice of using typ and 0 and 3.
+    Set t_floatp to t_h5 is equal to "float".
+    Set o_h5 to slice of using otyp and 0 and 5.
+    Set o_floatp to o_h5 is equal to "float".
+    Set t_uintp to t_h4 is equal to "uint".
+    Set t_intp to t_h3 is equal to "int".
+    If t_boolp:
+      Set marked to map put using state and "rev" and 1.
+      Set ctext to text together using "differs using " and a.
+      Set ctext2 to text together using ctext and " and 0".
+      Set hrc to hoist text using ctext2 and state.
+      Set pre_c to join lines using pre_c and hrc["pre"].
+      return {"pre": pre_c, "text": hrc["text"], "next": after_c, "level": 99}.
+    If t_floatp:
+      Set marked to map put using state and "rev" and 1.
+      If o_boolp:
+        Set ib1 to text together using "integer from boolean using " and a.
+        Set hri to hoist text using ib1 and state.
+        Set pre_c to join lines using pre_c and hri["pre"].
+        Set a to hri["text"].
+      Set nf1 to text together using "number from integer using " and a.
+      Set hrf to hoist text using nf1 and state.
+      Set pre_c to join lines using pre_c and hrf["pre"].
+      return {"pre": pre_c, "text": hrf["text"], "next": after_c, "level": 99}.
+    If t_uintp:
+      Set marked to map put using state and "rev" and 1.
+      If o_floatp:
+        Set i1 to text together using "integer from number using " and a.
+        Set hri2 to hoist text using i1 and state.
+        Set pre_c to join lines using pre_c and hri2["pre"].
+        Set a to hri2["text"].
+      If o_boolp:
+        Set ib2 to text together using "integer from boolean using " and a.
+        Set hri3 to hoist text using ib2 and state.
+        Set pre_c to join lines using pre_c and hri3["pre"].
+        Set a to hri3["text"].
+      Set tlen to length of using typ.
+      Set ubits to slice of using typ and 4 and tlen.
+      Set uw1 to text together using "wrap unsigned using " and a.
+      Set uw2 to text together using uw1 and " and ".
+      Set uw3 to text together using uw2 and ubits.
+      Set hrw to hoist text using uw3 and state.
+      Set pre_c to join lines using pre_c and hrw["pre"].
+      return {"pre": pre_c, "text": hrw["text"], "next": after_c, "level": 99}.
+    If t_intp:
+      Set marked to map put using state and "rev" and 1.
+      If o_floatp:
+        Set i2 to text together using "integer from number using " and a.
+        Set hri4 to hoist text using i2 and state.
+        Set pre_c to join lines using pre_c and hri4["pre"].
+        Set a to hri4["text"].
+      If o_boolp:
+        Set ib3 to text together using "integer from boolean using " and a.
+        Set hri5 to hoist text using ib3 and state.
+        Set pre_c to join lines using pre_c and hri5["pre"].
+        Set a to hri5["text"].
+      Set tlen2 to length of using typ.
+      Set sbits to slice of using typ and 3 and tlen2.
+      Set sw1 to text together using "wrap signed using " and a.
+      Set sw2 to text together using sw1 and " and ".
+      Set sw3 to text together using sw2 and sbits.
+      Set hrw2 to hoist text using sw3 and state.
+      Set pre_c to join lines using pre_c and hrw2["pre"].
+      return {"pre": pre_c, "text": hrw2["text"], "next": after_c, "level": 99}.
+    Set dead to halt using "casts have no ClearText form".
   Set is_un to kind is equal to "un".
   If is_un:
     Set opos to pos plus 4.
