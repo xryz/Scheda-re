@@ -5,6 +5,7 @@ use syntax.
 Export emit expr text.
 Export emit node from.
 Export emit operand from.
+Export arg from.
 Export sexpr tokens.
 
 To join token to:
@@ -343,6 +344,112 @@ To emit node from:
     Set a to text together using cname and " using ".
     Set text to text together using a and args_text.
     return {"pre": "", "text": text, "next": after_call, "level": 99}.
+  Set is_field to kind is equal to "field".
+  If is_field:
+    Set fpos to pos plus 3.
+    Set fr to arg from using toks and fpos and state.
+    Set fname to item at using toks and fr["next"].
+    Set fa1 to fr["next"] plus 1.
+    Set fa2 to fa1 plus 1.
+    Set ft1 to text together using fr["text"] and "[\"".
+    Set ft2 to text together using ft1 and fname.
+    Set ftext to text together using ft2 and "\"]".
+    return {"pre": fr["pre"], "text": ftext, "next": fa2, "level": 99}.
+  Set is_index to kind is equal to "index".
+  If is_index:
+    Set marked to map put using state and "rev" and 1.
+    Set ipos to pos plus 3.
+    Set cr to arg from using toks and ipos and state.
+    Set ir to arg from using toks and cr["next"] and state.
+    Set ipre0 to join lines using cr["pre"] and ir["pre"].
+    Set icall to text together using "item at using " and cr["text"].
+    Set icall2 to text together using icall and " and ".
+    Set icall3 to text together using icall2 and ir["text"].
+    Set hic to hoist text using icall3 and state.
+    Set ipre to join lines using ipre0 and hic["pre"].
+    Set iafter to ir["next"] plus 1.
+    return {"pre": ipre, "text": hic["text"], "next": iafter, "level": 99}.
+  Set is_zero to kind is equal to "zero".
+  If is_zero:
+    Set znext to pos plus 4.
+    Set zrt to replace text using typ and "~" and " ".
+    Set zn to length of using zrt.
+    Set zn1 to zn minus 1.
+    Set zlast to slice of using zrt and zn1 and zn.
+    If zlast is equal to "*":
+      Set dead to halt using "pointer zero has no ClearText form".
+    Set zarr to text contains using zrt and "[".
+    If zarr:
+      Set br to find text using zrt and "[".
+      Set base to slice of using zrt and 0 and br.
+      Set br1 to br plus 1.
+      Set rest to slice of using zrt and br1 and zn.
+      Set ntxt to replace text using rest and "]" and "".
+      Set cnt to integer value using ntxt.
+      Set too_big to cnt is greater than 256.
+      If too_big:
+        Set dead to halt using "array zero too large for a ClearText literal".
+      Set dflt to "0".
+      If base is equal to "boolean":
+        Set dflt to "false".
+      If base is equal to "bool":
+        Set dflt to "false".
+      Set b5 to slice of using base and 0 and 5.
+      If b5 is equal to "float":
+        Set dflt to "0.0".
+      Set cnt1 to cnt minus 1.
+      Set etext to "[".
+      Set first_e to true.
+      Repeat for each zi in range numbers using 0 and cnt1:
+        If first_e:
+          Set etext to text together using etext and dflt.
+          Set first_e to false.
+        Otherwise:
+          Set etext to text together using etext and ", ".
+          Set etext to text together using etext and dflt.
+      Set ztext to text together using etext and "]".
+      return {"pre": "", "text": ztext, "next": znext, "level": 99}.
+    Set zh7 to slice of using zrt and 0 and 7.
+    If zh7 is equal to "struct ":
+      Set sname to slice of using zrt and 7 and zn.
+      Set sfmap to map get using state and "sfields" and "".
+      Set skey to text together using "sfields:" and sname.
+      Set has_sf to map has using state and "sfields".
+      If negate using has_sf:
+        Set dead to halt using "unknown struct for zero literal".
+      Set has_key to map has using sfmap and skey.
+      If negate using has_key:
+        Set dead to halt using "unknown struct for zero literal".
+      Set fields_txt to map get using sfmap and skey and "".
+      Set pairsf to split text using fields_txt and " ".
+      Set zparts to "".
+      Set zfirst to true.
+      Repeat for each fpair in pairsf:
+        Set fb to split text using fpair and ":".
+        Set fld to item at using fb and 0.
+        Set fty_enc to item at using fb and 1.
+        Set fty to replace text using fty_enc and "~" and " ".
+        Set fdflt to "0".
+        If fty is equal to "boolean":
+          Set fdflt to "false".
+        If fty is equal to "bool":
+          Set fdflt to "false".
+        Set fh5 to slice of using fty and 0 and 5.
+        If fh5 is equal to "float":
+          Set fdflt to "0.0".
+        Set q1 to text together using "\"" and fld.
+        Set q2 to text together using q1 and "\": ".
+        Set q3 to text together using q2 and fdflt.
+        If zfirst:
+          Set zparts to q3.
+          Set zfirst to false.
+        Otherwise:
+          Set zparts to text together using zparts and ", ".
+          Set zparts to text together using zparts and q3.
+      Set zz1 to text together using "{" and zparts.
+      Set ztext to text together using zz1 and "}".
+      return {"pre": "", "text": ztext, "next": znext, "level": 99}.
+    Set dead to halt using "no ClearText zero for type".
   Set is_cast to kind is equal to "cast".
   If is_cast:
     Set opos to pos plus 3.

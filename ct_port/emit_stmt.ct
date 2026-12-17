@@ -86,6 +86,52 @@ To emit stmt from:
     Set out to join stmt lines using pre and line.
     Set next to em["next"] plus 1.
     return {"out": out, "next": next}.
+  Set is_fassign to kind is equal to "fieldassign".
+  If is_fassign:
+    Set marked to map put using state and "rev" and 1.
+    Set __y1 to pos plus 2.
+    Set ftyenc to item at using toks and __y1.
+    Set __y2 to pos plus 3.
+    Set fname to item at using toks and __y2.
+    Set __y3 to pos plus 4.
+    Set fld to item at using toks and __y3.
+    Set fvpos to pos plus 5.
+    Set fvr to arg from using toks and fvpos and state.
+    Set fl1 to text together using pad and "Set ".
+    Set fl2 to text together using fl1 and fname.
+    Set fl3 to text together using fl2 and " to map put using ".
+    Set fl4 to text together using fl3 and fname.
+    Set fl5 to text together using fl4 and " and \"".
+    Set fl6 to text together using fl5 and fld.
+    Set fl7 to text together using fl6 and "\" and ".
+    Set fl8 to text together using fl7 and fvr["text"].
+    Set fline to text together using fl8 and ".".
+    Set fout to join stmt lines using fvr["pre"] and fline.
+    Set fend to stmt end from using toks and pos and 0.
+    return {"out": fout, "next": fend}.
+  Set is_iassign to kind is equal to "idxassign".
+  If is_iassign:
+    Set marked to map put using state and "rev" and 1.
+    Set __y4 to pos plus 2.
+    Set itenc to item at using toks and __y4.
+    Set __y5 to pos plus 3.
+    Set iname to item at using toks and __y5.
+    Set ivpos to pos plus 4.
+    Set ivir to arg from using toks and ivpos and state.
+    Set ivvr to arg from using toks and ivir["next"] and state.
+    Set ipre to join lines using ivir["pre"] and ivvr["pre"].
+    Set il1 to text together using pad and "Set ".
+    Set il2 to text together using il1 and iname.
+    Set il3 to text together using il2 and " to put item using ".
+    Set il4 to text together using il3 and iname.
+    Set il5 to text together using il4 and " and ".
+    Set il6 to text together using il5 and ivir["text"].
+    Set il7 to text together using il6 and " and ".
+    Set il8 to text together using il7 and ivvr["text"].
+    Set iline to text together using il8 and ".".
+    Set iout to join stmt lines using ipre and iline.
+    Set iend to stmt end from using toks and pos and 0.
+    return {"out": iout, "next": iend}.
   Set is_if to kind is equal to "if".
   If is_if:
     Set cond_pos to pos plus 2.
@@ -434,8 +480,12 @@ To emit tail seq from:
 To emit tail text:
   expect block_sexpr as string.
   expect pad as string.
+  expect structs_sexpr as string.
   Set toks to sexpr tokens using block_sexpr.
+  Set stoks to sexpr tokens using structs_sexpr.
+  Set sfmap to build sfields using stoks.
   Set state to {"n": 0, "indent": pad}.
+  Set smarked to map put using state and "sfields" and sfmap.
   Set r to emit tail seq from using toks and 2 and state and pad.
   return r["out"].
 
@@ -466,6 +516,50 @@ To add reverse header:
   If has_rev:
     return replace text using text and "using core.\n\n" and "using core.\nusing reverse.\n\n".
   return text.
+
+To build sfields:
+  expect toks as iterable[string].
+  Set sfmap to {"~": 0}.
+  Set st_len to length of using toks.
+  Set st_len1 to st_len minus 1.
+  Set st_found to false.
+  Set st_i to 0.
+  Repeat for each si in range numbers using 0 and st_len1:
+    If negate using st_found:
+      Set stk to item at using toks and si.
+      If stk is equal to "structs":
+        Set st_found to true.
+        Set st_i to si.
+  If st_found:
+    Set s_cur to st_i plus 1.
+    Set s_done to false.
+    Repeat for each ss in range numbers using 0 and 100:
+      If negate using s_done:
+        Set st_tok to item at using toks and s_cur.
+        If st_tok is equal to ")":
+          Set s_done to true.
+        Otherwise:
+          Set __y6 to s_cur plus 1.
+          Set s_name to item at using toks and __y6.
+          Set s_fcur to s_cur plus 2.
+          Set s_fields to "".
+          Set s_fdone to false.
+          Repeat for each sf in range numbers using 0 and 100:
+            If negate using s_fdone:
+              Set sf_tok to item at using toks and s_fcur.
+              If sf_tok is equal to ")":
+                Set s_fdone to true.
+              Otherwise:
+                If s_fields is equal to "":
+                  Set s_fields to sf_tok.
+                Otherwise:
+                  Set s_fields to text together using s_fields and " ".
+                  Set s_fields to text together using s_fields and sf_tok.
+              Set s_fcur to s_fcur plus 1.
+          Set s_key to text together using "sfields:" and s_name.
+          Set sfmap to map put using sfmap and s_key and s_fields.
+          Set s_cur to s_fcur.
+  return sfmap.
 
 To emit function text:
   expect fn_sexpr as string.
@@ -532,7 +626,9 @@ To emit function text:
   Set has_if_b to conjunction using has_if and true.
   Set use_tail to conjunction using has_ret_b and has_if_b.
   Set bstart to block_pos plus 2.
+  Set sfmap to build sfields using toks.
   Set state to {"n": 0, "indent": "  "}.
+  Set smarked to map put using state and "sfields" and sfmap.
   Set w_empty to wraps_out is equal to "".
   If negate using w_empty:
     Set wmarked to map put using state and "rev" and 1.

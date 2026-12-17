@@ -472,6 +472,7 @@ def check_emit_tail(ct_path: str, verbose: bool = False) -> tuple[int, int]:
         try:
             f = parse_function(src)
             sexpr = _stmt_block_sx(f.body)
+            structs_sx = _structs_sx(f)
         except Exception:  # noqa: BLE001
             continue
         try:
@@ -482,7 +483,7 @@ def check_emit_tail(ct_path: str, verbose: bool = False) -> tuple[int, int]:
         except UnsafeConstruct:
             want = "ERR"
         try:
-            got = fn(sexpr, "  ")
+            got = fn(sexpr, "  ", structs_sx)
         except Exception:  # noqa: BLE001
             got = "ERR"
         if got == want:

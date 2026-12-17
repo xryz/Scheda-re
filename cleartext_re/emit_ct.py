@@ -35,9 +35,10 @@ are flattened; every other integer condition is refused because ClearText requir
 from __future__ import annotations
 
 from .ir import (
-    RECall, REAssign, REBinary, RECast, RETernary,
-    REReference, RERaw, REFunction, REUnary,
-    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
+    RECall, REAssign, REBinary, RECast, REFieldAssign, REIndex, REIndexAssign, RETernary,
+    REReference, RERaw, REFunction, REUnary, REZero,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRPropertyAccess, IRReference, IRReturn,
+    IRFunction,
     UnsafeConstruct,
 )
 
@@ -245,6 +246,52 @@ class _CtEmitter:
                     a = self._hoist_text(f"integer from boolean using {a}")
                 return self._hoist_text(f"wrap signed using {a} and {rt[3:]}")
             raise UnsafeConstruct(f"casts to {rt!r} have no ClearText form")
+        if isinstance(e, IRPropertyAccess):
+            coll = self._simple(e.collection)
+            return f'{coll}["{e.property_name}"]'
+        if isinstance(e, REIndex):
+            coll = self._simple(e.collection)
+            idx = self._simple(e.index)
+            self._reverse = True
+            return self._hoist_text(f"item at using {coll} and {idx}")
+        if isinstance(e, REZero):
+            rt = getattr(e, "resolved_type", "")
+            if rt.endswith("*"):
+                raise UnsafeConstruct("pointer zero has no ClearText form")
+            if "[" in rt:
+                base, rest = rt.split("[", 1)
+                try:
+                    n = int(rest.rstrip("]"))
+                except ValueError:
+                    raise UnsafeConstruct(f"unsized array zero {rt!r}")
+                if n > 256:
+                    raise UnsafeConstruct("array zero too large for a ClearText literal")
+                if base in ("boolean", "bool"):
+                    d = "false"
+                elif base.startswith("float"):
+                    d = "0.0"
+                else:
+                    d = "0"
+                return "[" + ", ".join([d] * n) + "]"
+            if rt.startswith("struct "):
+                sname = rt.split(" ", 1)[1]
+                fields = None
+                for sn, fl in getattr(self.fn, "structs", ()):
+                    if sn == sname:
+                        fields = fl
+                if not fields:
+                    raise UnsafeConstruct(f"unknown struct {sname!r} for zero literal")
+                parts = []
+                for fname, ftype in fields:
+                    if ftype in ("boolean", "bool"):
+                        d = "false"
+                    elif ftype.startswith("float"):
+                        d = "0.0"
+                    else:
+                        d = "0"
+                    parts.append(f'"{fname}": {d}')
+                return "{" + ", ".join(parts) + "}"
+            raise UnsafeConstruct(f"no ClearText zero for {rt!r}")
         if isinstance(e, RECall):
             if not e.args:
                 raise UnsafeConstruct("zero-argument call has no ClearText phrase form")
@@ -335,6 +382,23 @@ class _CtEmitter:
             val = self.expr(s.value, 0)
             self.out.extend(self._pre)
             self.out.append(f"{pad}Set {s.name} to {val}.")
+            return
+        if isinstance(s, REFieldAssign):
+            self._reverse = True
+            coll = self._simple(s.collection)
+            val = self._simple(s.value)
+            self.out.extend(self._pre)
+            self._pre = []
+            self.out.append(f'{pad}Set {coll} to map put using {coll} and "{s.field}" and {val}.')
+            return
+        if isinstance(s, REIndexAssign):
+            self._reverse = True
+            coll = self._simple(s.collection)
+            idx = self._simple(s.index)
+            val = self._simple(s.value)
+            self.out.extend(self._pre)
+            self._pre = []
+            self.out.append(f"{pad}Set {coll} to put item using {coll} and {idx} and {val}.")
             return
         raise UnsafeConstruct(f"ClearText target cannot express statement {type(s).__name__}")
 

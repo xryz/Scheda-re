@@ -485,3 +485,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
   those then `wrap signed using a and N`. Pointer/array/struct casts stay refused.
   Core `reverse.toml` gained `integer from number` (`int(x)`) and `number from integer` (`float(x)`).
   Verified: cast.c 12/12, castfloat.c 5/5 vs gcc oracle; ct_port parity kept (31/31 etc). 80 tests.
+
+
+## `.ct` emitter: arrays and structs (2026-12-17)
+
+- `struct` values become ClearText record literals `{"x": 0, "y": 0}`; field read as
+  `p["x"]`; field assign as `Set p to map put using p and "x" and v.`; array zero as a list
+  literal `[0, 0, 0, 0]`; index read hoisted through `item at using xs and i`; index assign
+  as `Set xs to put item using xs and i and v.` (new core reverse function `put item` —
+  Python expression replaces the element; rebinding the name gives array semantics for
+  unaliased locals, which is all the array subset has since pointer types stay refused).
+- Verified via gcc oracle: struct.c 60/60, initlist.c 12/12, initdesig.c 12/12, 0 mismatches.
+  `ct_port` parity: expr 36/36, stmt 82/82, tail 29/29, func 29/29. 81 tests green.

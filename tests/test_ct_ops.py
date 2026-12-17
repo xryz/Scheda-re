@@ -39,6 +39,13 @@ def _mix_ref(a, b):
 
 
 class CtOps(unittest.TestCase):
+    STRUCT = ("struct Point { int x; int y; };\n"
+              "int sum_fields(int a, int b) {\n"
+              "    struct Point p;\n    p.x = a;\n    p.y = b;\n"
+              "    p.x = p.x + 1;\n    return p.x + p.y;\n}\n")
+    ARR = ("int pick(int a) {\n    int xs[3] = {1, 2, 3};\n"
+           "    xs[1] = a;\n    return xs[0] + xs[1] + xs[2];\n}\n")
+
     CASES = [
         ("int le(int a, int b) { return a <= b; }", "le", [(1, 2), (2, 2), (3, 2)],
          lambda a, b: int(a <= b)),
@@ -87,6 +94,16 @@ class CtOps(unittest.TestCase):
             f = ref if ref is not None else (_mix_ref if name == "mix" else None)
             for args in vectors:
                 self.assertEqual(gen(*args), f(*args), (name, args, ct))
+
+    def test_struct_and_array_via_ct(self):
+        f = parse_function(self.STRUCT)
+        gen = load(emit(f, "ct"), "sum_fields")
+        for a, b in ((1, 2), (5, 7), (-3, 4)):
+            self.assertEqual(gen(a, b), a + 1 + b)
+        f = parse_function(self.ARR)
+        gen = load(emit(f, "ct"), "pick")
+        for a in (10, -2):
+            self.assertEqual(gen(a), 1 + a + 3)
 
     def test_python_boolops(self):
         from cleartext_re import parse_python_function
