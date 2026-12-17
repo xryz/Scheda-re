@@ -82,10 +82,18 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(src, "arr_sum", 1, 2), 8)
         self.assertEqual(run_py(src, "arr_sum", -4, 10), 14)
 
-    def test_pointers_refused(self):
+    def test_pointer_to_local_lifts(self):
+        src = open(os.path.join(EX, "pointer.c")).read()
+        self.assertEqual(run_py(src, "ptr_swap_sum", 1, 2), 8)
+        self.assertEqual(run_py(src, "ptr_swap_sum", 0, 0), 5)
+
+    def test_pointer_edges_refused(self):
         from cleartext_re.from_c import ParseError
-        with self.assertRaises(ParseError):
-            parse_function("int f(int a){ int *p; return a; }")
+        for src in ["int f(int *p) { return 0; }",
+                    "int f(int a) { int **pp; return a; }",
+                    "int f(int a) { int *p = &a; return *(int *)p; }"]:
+            with self.assertRaises(ParseError):
+                parse_function(src)
 
     def test_struct_param_and_return(self):
         ns = {}
@@ -112,7 +120,7 @@ class Frontend(unittest.TestCase):
         for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
                   "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
                   "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c",
-                  "initdesig.c"]:
+                  "initdesig.c", "pointer.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

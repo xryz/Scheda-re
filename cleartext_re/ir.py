@@ -174,6 +174,31 @@ class REIndexAssign(IRNode):
 
 
 @dataclass(frozen=True)
+class REAddressOf(IRNode):
+    """C `&x` — address of a local scalar variable."""
+
+    operand: "REExpression"
+    resolved_type: str
+
+
+@dataclass(frozen=True)
+class REDeref(IRNode):
+    """C `*p` — read the scalar through a pointer to a local variable."""
+
+    pointer: "REExpression"
+    resolved_type: str
+
+
+@dataclass(frozen=True)
+class REPointerAssign(IRNode):
+    """C `*p = value;` — store through a pointer to a local variable."""
+
+    pointer: "REExpression"
+    value: "REExpression"
+    type: Type | None = None
+
+
+@dataclass(frozen=True)
 class REZero(IRNode):
     """The zero value of a type (C `struct P p;` — no explicit initialiser in the source)."""
 
@@ -265,6 +290,7 @@ REStatement = (
     | REBreak
     | REFieldAssign
     | REIndexAssign
+    | REPointerAssign
     | REDoWhile
     | IRFunction
 )
@@ -283,6 +309,8 @@ REExpression = (
     | REZero
     | REIndex
     | RETernary
+    | REAddressOf
+    | REDeref
 )
 
 
@@ -424,6 +452,13 @@ def _serialize_statement(node) -> dict:
         return payload
     if isinstance(node, REBreak):
         return _base(node, "re_break")
+    if isinstance(node, REPointerAssign):
+        payload = _base(node, "re_pointer_assign")
+        payload["pointer"] = _serialize_expression(node.pointer)
+        payload["expression"] = _serialize_expression(node.value)
+        if node.type is not None:
+            payload["type"] = node.type.resolved_type
+        return payload
     if isinstance(node, REDoWhile):
         payload = _base(node, "re_do_while")
         payload["condition"] = _serialize_expression(node.condition)
@@ -492,6 +527,12 @@ def _serialize_expression(node) -> dict:
                 "resolved_type": node.resolved_type}
     if isinstance(node, REZero):
         return {**_base(node, "re_zero"), "resolved_type": node.resolved_type}
+    if isinstance(node, REAddressOf):
+        return {**_base(node, "re_address_of"), "resolved_type": node.resolved_type,
+                "operand": _serialize_expression(node.operand)}
+    if isinstance(node, REDeref):
+        return {**_base(node, "re_deref"), "resolved_type": node.resolved_type,
+                "pointer": _serialize_expression(node.pointer)}
     if isinstance(node, RETernary):
         return {**_base(node, "re_ternary"), "resolved_type": node.resolved_type,
                 "condition": _serialize_expression(node.condition),
@@ -507,7 +548,8 @@ def _serialize_expression(node) -> dict:
 __all__ = [
     "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
     "REReference", "REFunction", "REBreak", "REFieldAssign", "REIndex", "REIndexAssign",
-    "RETernary", "REDoWhile", "REZero", "REStatement",
+    "RETernary", "REDoWhile", "REAddressOf", "REDeref", "REPointerAssign", "REZero",
+    "REStatement",
     "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",
     "type_from_resolved",

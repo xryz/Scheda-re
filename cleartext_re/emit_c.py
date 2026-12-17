@@ -10,9 +10,9 @@ a construct the front-end could not lift must become a diagnostic, not a cast.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REDoWhile, REFieldAssign, REFunction,
-    REIndex, REIndexAssign, REReference, RERaw, RETernary, REUnary, REWhile, REZero,
-    IRPropertyAccess,
+    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REDeref, REDoWhile,
+    REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
+    REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -26,6 +26,8 @@ _CTYPE = {
 
 
 def ctype(resolved: str) -> str:
+    if resolved.endswith("*"):
+        return ctype(resolved[:-1]) + " *"
     if resolved.startswith("struct "):
         return resolved
     if resolved in _CTYPE:
@@ -64,6 +66,10 @@ class _Emitter:
                     f": ({self.expr(e.otherwise_expression)}))")
         if isinstance(e, REZero):
             return "{0}"
+        if isinstance(e, REAddressOf):
+            return f"(&({self.expr(e.operand)}))"
+        if isinstance(e, REDeref):
+            return f"(*( {self.expr(e.pointer)} ))"
         if isinstance(e, (IRBinary, REBinary)):
             return f"({self.expr(e.left)} {e.operator} {self.expr(e.right)})"
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -107,6 +113,8 @@ class _Emitter:
             elif isinstance(s, REIndexAssign):
                 out.append(f"{pad}{self.expr(s.collection)}[{self.expr(s.index)}] = "
                            f"{self.expr(s.value)};")
+            elif isinstance(s, REPointerAssign):
+                out.append(f"{pad}*({self.expr(s.pointer)}) = {self.expr(s.value)};")
             elif isinstance(s, REDoWhile):
                 out.append(f"{pad}do {{")
                 out += self.block(s.body, ind + 1)

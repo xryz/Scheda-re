@@ -17,9 +17,9 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .ir import (
-    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REDoWhile,
-    REFieldAssign, REIndex, REIndexAssign, REReference, RERaw, REFunction, RETernary, REUnary,
-    REWhile, REZero, Type, UNKNOWN_SPAN,
+    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAddressOf, REAssign, REBinary, REBreak,
+    REDeref, REDoWhile, REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference,
+    RERaw, REFunction, RETernary, REUnary, REWhile, REZero, Type, UNKNOWN_SPAN,
     assign_node_ids,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRPropertyAccess, IRReturn,
     SourceSpan,
@@ -95,6 +95,8 @@ def promote(a: Type, b: Type) -> Type:
 
 
 def _zero(ty: Type, span: SourceSpan):
+    if ty.name.endswith("*"):
+        return REZero(span=span, node_id="", resolved_type=ty.resolved_type)
     if ty.name.startswith("struct "):
         return REZero(span=span, node_id="", resolved_type=ty.resolved_type)
     if ty.name == "bool":
@@ -174,7 +176,13 @@ class P:
         key = " ".join(parts)
         if key not in C_TYPES:
             raise ParseError(f"unsupported type {key!r}")
-        return C_TYPES[key]
+        ty = C_TYPES[key]
+        if self.peek() == "*":
+            self.take()
+            if self.peek() == "*":
+                raise ParseError("pointer-to-pointer is not lifted")
+            return Type(f"{ty.resolved_type}*", 0)
+        return ty
 
     # ---- expressions
     def expr(self):
@@ -232,8 +240,23 @@ class P:
 
     def unary(self):
         tok = self.peek()
-        if tok in ("&", "*"):
-            raise ParseError("address-of `&` / dereference `*` (pointers) are not lifted")
+        if tok == "&":
+            sp = self.span()
+            self.take()
+            operand = self.unary()
+            if not isinstance(operand, REReference):
+                raise ParseError("address-of is lifted only for a local variable")
+            return REAddressOf(span=sp, node_id="", operand=operand,
+                               resolved_type=f"{operand.resolved_type}*")
+        if tok == "*":
+            sp = self.span()
+            self.take()
+            operand = self.unary()
+            rt = getattr(operand, "resolved_type", "")
+            if not rt.endswith("*"):
+                raise ParseError("dereference of a non-pointer")
+            return REDeref(span=sp, node_id="", pointer=operand,
+                           resolved_type=rt[:-1])
         if tok in ("-", "!", "~"):
             sp = self.span()
             self.take()
@@ -287,6 +310,8 @@ class P:
         if tok == "(":
             if self.peek() in _TYPE_WORDS:
                 ty = self.parse_type()
+                if ty.resolved_type.endswith("*"):
+                    raise ParseError("pointer casts are not lifted")
                 self.take(")")
                 operand = self.unary()
                 return RECast(span=sp, node_id="", operand=operand,
@@ -346,6 +371,8 @@ def parse_function(src: str) -> REFunction:
                 break
             pspan = p.span()
             ty = p.parse_type()
+            if ty.resolved_type.endswith("*"):
+                raise ParseError("pointer parameters are not lifted")
             pname = p.take()
             params.append(IRParameter(span=pspan, node_id="", name=pname,
                                       type_name=ty.resolved_type))
@@ -416,6 +443,22 @@ def statement(p: P):
         cond = p.expr()
         p.take(")")
         return REWhile(span=sp, node_id="", condition=cond, body=block_or_stmt(p))
+    if tok == "*":
+        # pointer store: *p = expr;
+        p.take("*")
+        name = p.take()
+        ty = p.types.get(name)
+        if ty is None or not ty.resolved_type.endswith("*"):
+            raise ParseError(f"dereference store on non-pointer {name!r}")
+        elem = ty.resolved_type[:-1]
+        ety = _KNOWN_TYPES.get(elem)
+        if ety is None:
+            raise ParseError(f"pointer to {elem!r} is not lifted")
+        p.take("=")
+        rhs = p.expr()
+        p.take(";")
+        ref = REReference(span=sp, node_id="", name=name, resolved_type=ty.resolved_type)
+        return REPointerAssign(span=sp, node_id="", pointer=ref, value=rhs, type=ety)
     if tok == "break":
         p.take()
         p.take(";")
@@ -478,8 +521,6 @@ def statement(p: P):
 def _declaration(p: P):
     sp = p.span()
     ty = p.parse_type()
-    if p.peek() == "*":
-        raise ParseError("pointer declarations are not lifted")
     name = p.take()
     if p.peek() == "[":
         p.take("[")

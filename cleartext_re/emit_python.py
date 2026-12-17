@@ -15,10 +15,12 @@ C semantics the core's Python mapping would otherwise silently change, handled e
 """
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
+
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REDoWhile, REFieldAssign, REFunction,
-    REIndex, REIndexAssign, REReference, RERaw, RETernary, REUnary, REWhile, REZero,
-    IRPropertyAccess,
+    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REDeref, REDoWhile,
+    REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
+    REUnary, REWhile, REZero, IRPropertyAccess,
     Type, UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -63,6 +65,20 @@ class _Emitter:
         self.helpers: list[str] = []
         rtype = getattr(fn, "return_type", None)
         self.return_type = type_from_resolved(rtype) if rtype else None
+        self.cells: set[str] = set()
+        self._collect_cells(fn.body)
+
+    def _collect_cells(self, node) -> None:
+        if isinstance(node, REAddressOf) and isinstance(node.operand, REReference):
+            self.cells.add(node.operand.name)
+        if is_dataclass(node):
+            for f in fields(node):
+                if f.name in ("span", "node_id"):
+                    continue
+                self._collect_cells(getattr(node, f.name))
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                self._collect_cells(item)
 
     def need(self, name: str) -> None:
         if name not in self.helpers:
@@ -74,7 +90,9 @@ class _Emitter:
             return repr(e.value)
         if isinstance(e, IRBoolean):
             return "True" if e.value else "False"
-        if isinstance(e, (REReference, IRReference)):
+        if isinstance(e, REReference):
+            return f"{e.name}.v" if e.name in self.cells else e.name
+        if isinstance(e, IRReference):
             return e.name
         if isinstance(e, RERaw):
             raise UnsafeConstruct(e.why)
@@ -99,7 +117,15 @@ class _Emitter:
         if isinstance(e, RETernary):
             return (f"({self.expr(e.then_expression)} if {self.expr(e.condition)} "
                     f"else {self.expr(e.otherwise_expression)})")
+        if isinstance(e, REAddressOf):
+            if isinstance(e.operand, REReference) and e.operand.name in self.cells:
+                return e.operand.name
+            raise UnsafeConstruct("address-of on a non-cell")
+        if isinstance(e, REDeref):
+            return f"{self.expr(e.pointer)}.v"
         if isinstance(e, REZero):
+            if e.resolved_type.endswith("*"):
+                return "None"
             if "[" in e.resolved_type:
                 elem, rest = e.resolved_type.split("[", 1)
                 n = rest.rstrip("]")
@@ -182,7 +208,16 @@ class _Emitter:
                     ty = self.return_type or _ty(s.expression)
                     out.append(f"{pad}return {self._store(s.expression, ty)}")
             elif isinstance(s, REAssign):
-                out.append(f"{pad}{s.name} = {self._store(s.value, s.type)}")
+                if s.declared and s.name in self.cells:
+                    out.append(f"{pad}{s.name} = _Cell({self._store(s.value, s.type)})")
+                elif (s.declared and s.type is not None
+                      and s.type.resolved_type.endswith("*")):
+                    val = "None" if isinstance(s.value, REZero) else self.expr(s.value)
+                    out.append(f"{pad}{s.name} = {val}")
+                elif s.name in self.cells:
+                    out.append(f"{pad}{s.name}.v = {self._store(s.value, s.type)}")
+                else:
+                    out.append(f"{pad}{s.name} = {self._store(s.value, s.type)}")
             elif isinstance(s, IRIf):
                 out.append(f"{pad}if {self.expr(s.condition)}:")
                 out += self.block(s.then_body, ind + 1) or [f"{pad}    pass"]
@@ -199,6 +234,9 @@ class _Emitter:
                            f"{self._store(s.value, s.type)}")
             elif isinstance(s, REIndexAssign):
                 out.append(f"{pad}{self.expr(s.collection)}[{self.expr(s.index)}] = "
+                           f"{self._store(s.value, s.type)}")
+            elif isinstance(s, REPointerAssign):
+                out.append(f"{pad}{self.expr(s.pointer)}.v = "
                            f"{self._store(s.value, s.type)}")
             elif isinstance(s, REDoWhile):
                 out.append(f"{pad}while True:")
@@ -229,7 +267,11 @@ class _Emitter:
     def emit(self) -> str:
         args = ", ".join(p.name for p in self.fn.parameters)
         body = self.block(self.fn.body, 1) or ["    pass"]
-        lines = self.struct_defs() + [f"def {self.fn.symbol_name}({args}):"] + body
+        cell_def = []
+        if self.cells:
+            cell_def = ["class _Cell:", "    __slots__ = ('v',)",
+                        "    def __init__(self, v=0):", "        self.v = v", ""]
+        lines = cell_def + self.struct_defs() + [f"def {self.fn.symbol_name}({args}):"] + body
         header: list[str] = []
         for name in self.helpers:
             header.append(_HELPERS[name])

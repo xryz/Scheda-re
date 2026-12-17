@@ -18,16 +18,20 @@ parameters the body assigns.
 """
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
+
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REDoWhile, REFieldAssign, REFunction,
-    REIndex, REIndexAssign, REReference, RERaw, RETernary, REUnary, REWhile, REZero,
-    IRPropertyAccess,
+    RECall, RECast, REAddressOf, REAssign, REBinary, REBreak, REDeref, REDoWhile,
+    REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
+    REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
 
 
 def zty(resolved: str) -> str:
+    if resolved.endswith("*"):
+        return "*" + zty(resolved[:-1])
     if resolved in ("boolean", "bool"):
         return "bool"
     if resolved in ("unknown", ""):
@@ -68,24 +72,22 @@ class _ZigEmitter:
         self.copy_params = self.assigned & set(self.param_names)
         self.mutated_locals = self.assigned - set(self.param_names)
 
-    def _scan(self, body):
-        for s in body:
-            if isinstance(s, REAssign):
-                if not s.declared:
-                    self.assigned.add(s.name)
-            elif isinstance(s, REFieldAssign):
-                if isinstance(s.collection, REReference):
-                    self.assigned.add(s.collection.name)
-            elif isinstance(s, REIndexAssign):
-                if isinstance(s.collection, REReference):
-                    self.assigned.add(s.collection.name)
-            elif isinstance(s, IRIf):
-                self._scan(s.then_body)
-                self._scan(s.otherwise_body)
-            elif isinstance(s, REWhile):
-                self._scan(s.body)
-            elif isinstance(s, REDoWhile):
-                self._scan(s.body)
+    def _scan(self, node):
+        if isinstance(node, REAssign) and not node.declared:
+            self.assigned.add(node.name)
+        elif isinstance(node, (REFieldAssign, REIndexAssign)):
+            if isinstance(node.collection, REReference):
+                self.assigned.add(node.collection.name)
+        elif isinstance(node, REAddressOf) and isinstance(node.operand, REReference):
+            self.assigned.add(node.operand.name)
+        if is_dataclass(node):
+            for f in fields(node):
+                if f.name in ("span", "node_id"):
+                    continue
+                self._scan(getattr(node, f.name))
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                self._scan(item)
 
     # ------------------------------------------------------------------- conversion
     def as_int(self, target: str, value: str) -> str:
@@ -142,7 +144,13 @@ class _ZigEmitter:
             return (f"(if ({cond}) {self.expr(e.then_expression)} "
                     f"else {self.expr(e.otherwise_expression)})")
         if isinstance(e, REZero):
+            if e.resolved_type.endswith("*"):
+                return "undefined"
             return f"std.mem.zeroes({zty(e.resolved_type)})"
+        if isinstance(e, REAddressOf):
+            return f"(&{self.expr(e.operand)})"
+        if isinstance(e, REDeref):
+            return f"({self.expr(e.pointer)}).*"
         if isinstance(e, (IRBinary, REBinary)):
             return self._binary(e)
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -259,6 +267,9 @@ class _ZigEmitter:
                 idx = (f"{s.index.value}" if isinstance(s.index, IRInteger)
                        else f"@as(usize, @intCast({self.expr(s.index)}))")
                 out.append(f"{pad}{coll}[{idx}] = {self.store(s.value, ty)};")
+            elif isinstance(s, REPointerAssign):
+                ty = zty(s.type.resolved_type) if s.type is not None else "i32"
+                out.append(f"{pad}({self.expr(s.pointer)}).* = {self.store(s.value, ty)};")
             elif isinstance(s, REDoWhile):
                 out.append(f"{pad}while (true) {{")
                 out += self.block(s.body, ind + 1)
