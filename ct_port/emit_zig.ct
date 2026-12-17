@@ -108,7 +108,7 @@ To z is digit:
   Set code to character code using ch.
   Set ge to at least using code and 48.
   Set le to at most using code and 57.
-  return both using ge and le.
+  return conjunction using ge and le.
 
 To z is int zt:
   expect zt as string.
@@ -118,7 +118,7 @@ To z is int zt:
   Set h1 to slice of using zt and 0 and 1.
   Set ok_h1 to h1 is equal to "i".
   Set ok_h2 to h1 is equal to "u".
-  Set head_ok to either using ok_h1 and ok_h2.
+  Set head_ok to disjunction using ok_h1 and ok_h2.
   If negate using head_ok:
     return false.
   Set rest to slice of using zt and 1 and n.
@@ -152,7 +152,7 @@ To z store:
   Set tgt_n to length of using target.
   Set src_int to z is int zt using src.
   Set tgt_int to z is int zt using target.
-  Set both_int to both using src_int and tgt_int.
+  Set both_int to conjunction using src_int and tgt_int.
   If negate using both_int:
     return s.
   Set src_eq to src is equal to target.
@@ -437,7 +437,7 @@ To z node from:
     Set rlast to slice of using rty and rn1 and rn.
     Set lptr to llast is equal to "*".
     Set rptr to rlast is equal to "*".
-    Set any_ptr to either using lptr and rptr.
+    Set any_ptr to disjunction using lptr and rptr.
     Set a to lr["text"].
     Set b to rr["text"].
     If any_ptr:
@@ -452,7 +452,7 @@ To z node from:
       Set oatom to item at using toks and __z9.
       Set ok_int to okind is equal to "int".
       Set ok_zero to oatom is equal to "0".
-      Set is_izero to both using ok_int and ok_zero.
+      Set is_izero to conjunction using ok_int and ok_zero.
       If is_izero:
         Set is_eq to atom is equal to "==".
         If is_eq:
@@ -755,8 +755,8 @@ To z stmt from:
     Set ty_ptr to ty_last is equal to "*".
     Set v_int to vkind is equal to "int".
     Set v_zero to vatom is equal to "0".
-    Set null_case to both using v_int and v_zero.
-    Set is_null to both using ty_ptr and null_case.
+    Set null_case to conjunction using v_int and v_zero.
+    Set is_null to conjunction using ty_ptr and null_case.
     If is_null:
       Set val to "null".
     Set is_decl to mode is equal to "declared".

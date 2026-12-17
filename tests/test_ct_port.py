@@ -88,7 +88,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -187,7 +187,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -296,7 +296,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -395,7 +395,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -520,7 +520,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -619,7 +619,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -744,7 +744,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -843,7 +843,7 @@ class CtPort(unittest.TestCase):
                     got = fh.read()
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
-                emit(parse_function(open(os.path.join(ROOT, "examples", "div.c")).read()), "ct")
+                emit(parse_function(open(os.path.join(ROOT, "examples", "arrays.c")).read()), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil

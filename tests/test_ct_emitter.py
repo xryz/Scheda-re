@@ -55,15 +55,10 @@ class ClearTextEmitter(unittest.TestCase):
 
     def test_refusals(self):
         refusals = [
-            "int d(int a, int b) { return a / b; }",            # integer division
-            "int m(int a, int b) { return a % b; }",            # modulo
-            "int b(int a) { return a & 1; }",                   # bitwise
             "unsigned int u(unsigned int a) { return a + 1; }", # unsigned width
             "int w(int n) { int s = 0; while (n > 0) { s += n; n--; } return s; }",  # while
             "int t(int a) { if (a) { return 1; } return 0; }",  # integer condition
             "int p(int a) { int *q = &a; return *q; }",         # pointer
-            "int g(int a, int b) { return a != b; }",           # !=
-            "int l(int a, int b) { return a <= b; }",           # <=
         ]
         for src in refusals:
             with self.subTest(src=src):

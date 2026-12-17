@@ -156,9 +156,9 @@ To py store from:
   Set nty to replace text using ntyp_enc and "~" and " ".
   Set kind_un to kind is equal to "un".
   Set kind_bin to kind is equal to "bin".
-  Set arith to either using kind_un and kind_bin.
+  Set arith to disjunction using kind_un and kind_bin.
   Set same to nty is equal to target_ty.
-  Set keep to both using arith and same.
+  Set keep to conjunction using arith and same.
   If keep:
     return {"text": text, "next": after}.
   Set wrapped to py wrap using text and target_ty.
@@ -234,7 +234,7 @@ To emit py stmt from:
     Set tn1 to tn minus 1.
     Set tlast to slice of using ty and tn1 and tn.
     Set is_ptr to tlast is equal to "*".
-    Set ptr_decl to both using is_decl and is_ptr.
+    Set ptr_decl to conjunction using is_decl and is_ptr.
     Set cell_decl to false.
     If is_decl:
       Set cell_decl to py is cell using state and name.
@@ -253,8 +253,8 @@ To emit py stmt from:
       Set zkind to vkind is equal to "zero".
       Set ikind to vkind is equal to "int".
       Set zval to vatom is equal to "0".
-      Set int_zero to both using ikind and zval.
-      Set is_null to either using zkind and int_zero.
+      Set int_zero to conjunction using ikind and zval.
+      Set is_null to disjunction using zkind and int_zero.
       Set a1 to text together using pad and name.
       Set a2 to text together using a1 and " = ".
       If is_null:
@@ -277,7 +277,7 @@ To emit py stmt from:
       Set vatom2 to item at using toks and __t2.
       Set ik2 to vkind2 is equal to "int".
       Set zv2 to vatom2 is equal to "0".
-      Set iz2 to both using ik2 and zv2.
+      Set iz2 to conjunction using ik2 and zv2.
       If iz2:
         Set n1 to text together using pad and name.
         Set line to text together using n1 and " = None".
@@ -518,7 +518,7 @@ To emit py function text:
   If h_crem is greater than 0:
     Set crem_text to "def _crem(a, b):\n    return a - _cdiv(a, b) * b\n".
     Set out to py add line using out and crem_text.
-  Set need_cells to either using cells_any and has_ptr.
+  Set need_cells to disjunction using cells_any and has_ptr.
   If need_cells:
     Set cdef to "class _Cell:\n    __slots__ = ('v',)\n    def __init__(self, v=0):\n        self.v = v\n".
     Set out to py add line using out and cdef.

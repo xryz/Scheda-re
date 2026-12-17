@@ -54,7 +54,7 @@ To py wrap:
     return expr.
   Set is_bool to ty is equal to "boolean".
   Set is_bool2 to ty is equal to "bool".
-  Set skip_bool to either using is_bool and is_bool2.
+  Set skip_bool to disjunction using is_bool and is_bool2.
   If skip_bool:
     return expr.
   Set head5 to slice of using ty and 0 and 5.
@@ -291,7 +291,7 @@ To emit py node from:
       Set src_head5 to slice of using src and 0 and 5.
       Set src_float to src_head5 is equal to "float".
       Set same_name to src is equal to ty.
-      Set keep to both using src_float and same_name.
+      Set keep to conjunction using src_float and same_name.
       If keep:
         return {"text": inner, "next": next_c}.
       Set f1 to text together using "float(" and inner.
@@ -333,7 +333,7 @@ To emit py node from:
     Set rlast to slice of using rtyp and rn1 and rn.
     Set lptr to llast is equal to "*".
     Set rptr to rlast is equal to "*".
-    Set any_ptr to either using lptr and rptr.
+    Set any_ptr to disjunction using lptr and rptr.
     If any_ptr:
       Set ptr_text to a.
       Set other_pos to after_left.
@@ -348,7 +348,7 @@ To emit py node from:
       Set oatom to item at using toks and __e2.
       Set ok_int to okind is equal to "int".
       Set ok_zero to oatom is equal to "0".
-      Set is_izero to both using ok_int and ok_zero.
+      Set is_izero to conjunction using ok_int and ok_zero.
       Set cmp_text to "".
       Set is_eq to atom is equal to "==".
       If is_izero:

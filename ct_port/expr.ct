@@ -148,7 +148,7 @@ To promote type:
   Set b2 to rt name using b.
   Set af to is float type using a2.
   Set bf to is float type using b2.
-  Set any_float to either using af and bf.
+  Set any_float to disjunction using af and bf.
   If any_float:
     If a2 is equal to "float64":
       return "float64".
@@ -160,7 +160,7 @@ To promote type:
   Set sa to signed type using a2.
   Set sb to signed type using b2.
   If aw is equal to bw:
-    Set both_signed to both using sa and sb.
+    Set both_signed to conjunction using sa and sb.
     If both_signed:
       return int type of using aw.
     return uint type of using bw.
@@ -244,12 +244,12 @@ To binary result_type:
     return "boolean".
   Set is_and to op is equal to "&&".
   Set is_or to op is equal to "||".
-  Set logical to either using is_and and is_or.
+  Set logical to disjunction using is_and and is_or.
   If logical:
     return "int32".
   Set is_shl to op is equal to "<<".
   Set is_shr to op is equal to ">>".
-  Set shift to either using is_shl and is_shr.
+  Set shift to disjunction using is_shl and is_shr.
   If shift:
     return promote type using lt and "int32".
   return promote type using lt and rt.
@@ -271,11 +271,11 @@ To make binary node:
   Set rt to node type using right.
   Set lp to is pointer type using lt.
   Set rp to is pointer type using rt.
-  Set any_ptr to either using lp and rp.
+  Set any_ptr to disjunction using lp and rp.
   If any_ptr:
     Set is_eq to op is equal to "==".
     Set is_ne to op is equal to "!=".
-    Set eq_op to either using is_eq and is_ne.
+    Set eq_op to disjunction using is_eq and is_ne.
     If negate using eq_op:
       Set dead to halt using "pointer operand to operator is not lifted".
     If lp:
@@ -287,14 +287,14 @@ To make binary node:
         Set k to node kind using right.
         Set is_int to k is equal to "int".
         Set zend to ends with text using right and " int 0)".
-        Set zero_ok to both using is_int and zend.
+        Set zero_ok to conjunction using is_int and zend.
         If negate using zero_ok:
           Set dead to halt using "pointer comparison only against literal zero".
     Otherwise:
       Set k2 to node kind using left.
       Set is_int2 to k2 is equal to "int".
       Set zend2 to ends with text using left and " int 0)".
-      Set zero_ok2 to both using is_int2 and zend2.
+      Set zero_ok2 to conjunction using is_int2 and zend2.
       If negate using zero_ok2:
         Set dead to halt using "pointer comparison only against literal zero".
   Set result_type to binary result_type using op and lt and rt.
@@ -511,7 +511,7 @@ To parse primary from:
     Otherwise:
       Set letter to is letter code using code.
       Set under to code is equal to 95.
-      Set ident_start to either using letter and under.
+      Set ident_start to disjunction using letter and under.
       If ident_start:
         Set after_tok to token text using toks and nxt.
         If after_tok is equal to "(":

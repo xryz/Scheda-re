@@ -111,6 +111,22 @@ class _Lifter:
                 raise ParseError(f"unknown name {node.id!r}")
             return REReference(span=sp, node_id="", resolved_type=self.env[node.id],
                                name=node.id)
+        if isinstance(node, ast.BoolOp):
+            if isinstance(node.op, ast.And):
+                op = "&&"
+            elif isinstance(node.op, ast.Or):
+                op = "||"
+            else:
+                raise ParseError("unsupported boolean operator")
+            vals = [self.expr(v) for v in node.values]
+            for v in vals:
+                if getattr(v, "resolved_type", "") != "bool":
+                    raise ParseError("boolean operator operands must be boolean")
+            acc = vals[0]
+            for v in vals[1:]:
+                acc = REBinary(span=sp, node_id="", resolved_type="bool", operator=op,
+                               left=acc, right=v)
+            return acc
         if isinstance(node, ast.UnaryOp):
             if isinstance(node.op, ast.USub):
                 op = "-"

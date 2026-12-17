@@ -441,3 +441,20 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `tests/test_python_frontend.py`: Python -> `.ct` -> core compiler -> run equals the original
   Python function on add/clamp/scale/is_big/bump/half; Python-target roundtrip too; refusals
   and `while`-refused-for-ct asserted. 78 tests green.
+
+
+## `.ct` emitter widened through the reverse library (2026-12-17)
+
+- `emit_ct` lowers ops ClearText core has no phrase for via `using reverse.` +
+  hoisted temps: `!= <= >=` (differs/at most/at least), `&& || !` (conjunction/disjunction/
+  negate, with `integer from boolean` when the IR type is an int, C truthiness as
+  `x is equal to 0`), `& | ^ ~ << >>` (bitwise/shift), `%` (remainder), integer `/`
+  (integer divide), unary `-` (`0 minus x` / `0.0 minus x`).
+- Core `reverse.toml` gained `integer from boolean`; `both`/`either` renamed
+  `conjunction`/`disjunction` (avoided collision with C functions named `both` in logic.c).
+  Core suite still 451 passed.
+- `from_python` now parses `and`/`or` (BoolOp). Differential oracle: mod/div/logic/switch/
+  switchbreak emit to `.ct`, compile with the core compiler and equal the gcc original
+  (60/60, 12/12, 0 mismatches). `tests/test_ct_ops.py` covers every lowered op + Python
+  boolops through `.ct`; ct_port `.ct` port kept in parity (expr 36/36, stmt 82/82,
+  tail 29/29, func 29/29). 80 tests green.

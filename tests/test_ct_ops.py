@@ -1,0 +1,83 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from cleartext_re import emit, parse_function  # noqa: E402
+
+
+def compile_ct(src: str) -> str:
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "p.ct")
+        with open(p, "w") as fh:
+            fh.write(src)
+        env = dict(os.environ, PYTHONPATH="/opt/cleartext-core/src")
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile", p, "--stdout"],
+                           capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            raise RuntimeError(r.stdout + r.stderr + "\n---\n" + src)
+        return r.stdout
+
+
+def load(src: str, name: str):
+    ns = {}
+    exec(compile(compile_ct(src), "<gen>", "exec"), ns)
+    return ns[name]
+
+
+class CtOps(unittest.TestCase):
+    CASES = [
+        ("int le(int a, int b) { return a <= b; }", "le", [(1, 2), (2, 2), (3, 2)],
+         lambda a, b: int(a <= b)),
+        ("int ge(int a, int b) { return a >= b; }", "ge", [(1, 2), (2, 2), (3, 2)],
+         lambda a, b: int(a >= b)),
+        ("int ne(int a, int b) { return a != b; }", "ne", [(1, 2), (2, 2)],
+         lambda a, b: int(a != b)),
+        ("int andop(int a, int b) { return a && b; }", "andop", [(0, 1), (2, 3), (1, 0)],
+         lambda a, b: int(bool(a) and bool(b))),
+        ("int orop(int a, int b) { return a || b; }", "orop", [(0, 0), (0, 5), (5, 0)],
+         lambda a, b: int(bool(a) or bool(b))),
+        ("int notop(int a) { return !a; }", "notop", [(0,), (7,)], lambda a: int(not a)),
+        ("int bnot(int a) { return ~a; }", "bnot", [(0,), (5,), (-3,)], lambda a: ~a),
+        ("int band(int a, int b) { return a & b; }", "band", [(6, 3), (0, 5)],
+         lambda a, b: a & b),
+        ("int bor(int a, int b) { return a | b; }", "bor", [(6, 3), (0, 5)], lambda a, b: a | b),
+        ("int bxor(int a, int b) { return a ^ b; }", "bxor", [(6, 3), (7, 7)],
+         lambda a, b: a ^ b),
+        ("int shl(int a, int b) { return a << b; }", "shl", [(1, 3), (5, 1)],
+         lambda a, b: a << b),
+        ("int shr(int a, int b) { return a >> b; }", "shr", [(16, 2), (-7, 1)],
+         lambda a, b: a >> b),
+        ("int rem3(int a) { return a % 3; }", "rem3", [(7,), (-7,), (0,)], lambda a: a - int(a / 3) * 3),
+        ("int idiv(int a, int b) { return a / b; }", "idiv", [(7, 2), (-7, 2)],
+         lambda a, b: int(a / b)),
+        ("int neg(int a) { return -a; }", "neg", [(5,), (-4,)], lambda a: -a),
+    ]
+
+    def test_ops_via_ct(self):
+        for src, name, vectors, ref in self.CASES:
+            fn = parse_function(src)
+            ct = emit(fn, "ct")
+            gen = load(ct, name)
+            for args in vectors:
+                self.assertEqual(gen(*args), ref(*args), (name, args, ct))
+
+    def test_python_boolops(self):
+        from cleartext_re import parse_python_function
+        src = ("def pick(a: int, b: int) -> int:\n"
+               "    if a <= b and not a == 0:\n        return 1\n    return 0\n")
+        fn = parse_python_function(src)
+        ct = emit(fn, "ct")
+        gen = load(ct, "pick")
+        ns = {}
+        exec(src, ns)
+        for args in ((0, 5), (1, 5), (5, 2), (2, 2)):
+            self.assertEqual(gen(*args), ns["pick"](*args), (args, ct))
+
+
+if __name__ == "__main__":
+    unittest.main()

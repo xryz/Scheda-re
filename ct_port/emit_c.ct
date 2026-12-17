@@ -295,7 +295,7 @@ To c stmt from:
     Set is_decl to mode is equal to "declared".
     Set ty_blank to ty is equal to "".
     Set ty_ok to negate using ty_blank.
-    Set do_decl to both using is_decl and ty_ok.
+    Set do_decl to conjunction using is_decl and ty_ok.
     If do_decl:
       Set has_arr to text contains using ty and "[".
       If has_arr:

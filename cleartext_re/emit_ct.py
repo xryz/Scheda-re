@@ -10,9 +10,15 @@ without changing the program, and refuses the rest with `UnsafeConstruct`:
           `==`, `>`, `<` (phrases `is equal to`, `is greater than`, `is less than`)
   stmts   `Set x to e.`, `return e.`, `If c:` / `Otherwise:`
 
-  refused  unsigned or narrow-width-dependent ops, `%`, bitwise, shifts, `&& || !`,
-           `!= <= >=`, integer division, casts, arrays, structs, pointers, `while`/`for`/
-           `do` (ClearText has only Repeat-for-each), `break`/`continue`, ternary, zero-arg calls.
+  lowered  ops with no core phrase come from the reverse library (header `using reverse.`):
+           `!= <= >=` -> differs/at most/at least; `&& || !` -> conjunction/disjunction/negate
+           (boolean, and `integer from boolean` when the IR type is an int); `& | ^ ~ << >>`
+           -> bitwise and/or/xor/not, shift left/right; `%` -> remainder; integer `/` ->
+           integer divide; unary `-` -> `0 minus x`; C int truthiness -> `x is equal to 0`.
+
+  refused  unsigned or narrow-width-dependent types/ops, casts, arrays, structs, pointers,
+           `while`/`for`/`do` (ClearText has only Repeat-for-each), `break`/`continue`,
+           ternary, zero-arg calls.
 
 Precedence: ClearText has no parentheses. Its precedence is comparison < `+ -` < `* /`, left
 associative. Where a C tree needs parentheses the emitter hoists the subexpression into a
@@ -34,6 +40,15 @@ _PHRASE = {
     "+": " plus ", "-": " minus ", "*": " times ", "/": " divided by ",
     "==": " is equal to ", ">": " is greater than ", "<": " is less than ",
 }
+# Operators ClearText core lacks phrases for, lowered through the reverse library.
+_REVERSE_BIN = {
+    "!=": "differs", "<=": "at most", ">=": "at least",
+    "&&": "conjunction", "||": "disjunction",
+    "&": "bitwise and", "|": "bitwise or", "^": "bitwise xor",
+    "<<": "shift left", ">>": "shift right",
+    "%": "remainder",
+}
+_REVERSE_UN = {"!": "negate", "~": "bitwise not"}
 _LEVEL = {"==": 0, ">": 0, "<": 0, "+": 1, "-": 1, "*": 2, "/": 2}
 _WORD = __import__("re").compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -65,6 +80,7 @@ class _CtEmitter:
         self._pre: list[str] = []
         self._indent = 0
         self._tmp = 0
+        self._reverse = False
 
     # ---------------------------------------------------------------- expressions
     def _hoist(self, node) -> str:
@@ -73,6 +89,32 @@ class _CtEmitter:
         text = self.expr(node, 0)
         self._pre.append(f"{'  ' * self._indent}Set {name} to {text}.")
         return name
+
+    def _simple(self, node) -> str:
+        """An operand that is a single word for a call argument (hoisted if it is an expression)."""
+        if isinstance(node, (IRBinary, REBinary, REUnary, RECall)):
+            return self._hoist(node)
+        return self.expr(node, 0)
+
+    def _hoist_text(self, text: str) -> str:
+        self._tmp += 1
+        name = f"tmp_{self._tmp}"
+        self._pre.append(f"{'  ' * self._indent}Set {name} to {text}.")
+        return name
+
+    def _bool_simple(self, node) -> str:
+        """A boolean operand for both/either/negate; non-boolean C ints become `x != 0`."""
+        a = self._simple(node)
+        t = getattr(node, "resolved_type", "")
+        if t in ("boolean", "bool"):
+            return a
+        if isinstance(node, (IRBinary, REBinary)) and node.operator in (
+                "==", ">", "<", "!=", "<=", ">=", "&&", "||"):
+            return a
+        if isinstance(node, REUnary) and node.operator == "!":
+            return a
+        self._reverse = True
+        return self._hoist_text(f"differs using {a} and 0")
 
     def _operand(self, node, need: int) -> str:
         if isinstance(node, (IRBinary, REBinary)):
@@ -95,6 +137,29 @@ class _CtEmitter:
         if isinstance(e, RERaw):
             raise UnsafeConstruct(e.why)
         if isinstance(e, REUnary):
+            if e.operator == "!":
+                t = getattr(e.operand, "resolved_type", "")
+                if t in ("boolean", "bool"):
+                    self._reverse = True
+                    a = self._simple(e.operand)
+                    tmp = self._hoist_text(f"negate using {a}")
+                else:
+                    a = self._simple(e.operand)
+                    tmp = self._hoist_text(f"{a} is equal to 0")
+                rt = getattr(e, "resolved_type", "")
+                if rt not in ("boolean", "bool"):
+                    self._reverse = True
+                    return self._hoist_text(f"integer from boolean using {tmp}")
+                return tmp
+            if e.operator == "~":
+                self._reverse = True
+                a = self._simple(e.operand)
+                return self._hoist_text(f"bitwise not using {a}")
+            if e.operator == "-":
+                a = self._simple(e.operand)
+                rt = getattr(e, "resolved_type", "")
+                zero = "0.0" if rt.startswith("float") else "0"
+                return self._hoist_text(f"{zero} minus {a}")
             raise UnsafeConstruct(f"unary {e.operator!r} has no ClearText form")
         if isinstance(e, RECall):
             if not e.args:
@@ -103,15 +168,32 @@ class _CtEmitter:
             return f"{ct_name(e.name)} using {args}"
         if isinstance(e, (IRBinary, REBinary)):
             op = e.operator
+            if op in ("&&", "||"):
+                self._reverse = True
+                a = self._bool_simple(e.left)
+                b = self._bool_simple(e.right)
+                tmp = self._hoist_text(f"{_REVERSE_BIN[op]} using {a} and {b}")
+                rt = getattr(e, "resolved_type", "")
+                if rt not in ("boolean", "bool"):
+                    return self._hoist_text(f"integer from boolean using {tmp}")
+                return tmp
+            if op in _REVERSE_BIN:
+                self._reverse = True
+                a = self._simple(e.left)
+                b = self._simple(e.right)
+                return self._hoist_text(f"{_REVERSE_BIN[op]} using {a} and {b}")
+            if op == "/":
+                rt = getattr(e, "resolved_type", "")
+                if not rt.startswith("float"):
+                    self._reverse = True
+                    a = self._simple(e.left)
+                    b = self._simple(e.right)
+                    return self._hoist_text(f"integer divide using {a} and {b}")
             if op not in _PHRASE:
                 raise UnsafeConstruct(f"operator {op!r} has no ClearText phrase")
             lvl = _LEVEL[op]
             if lvl < need:
                 return self._hoist(e)
-            if op == "/":
-                rt = getattr(e, "resolved_type", "")
-                if not rt.startswith("float"):
-                    raise UnsafeConstruct("integer division: ClearText `/` is float division")
             left = self._operand(e.left, lvl)
             right = self._operand(e.right, lvl + 1)
             return f"{left}{_PHRASE[op]}{right}"
@@ -119,7 +201,10 @@ class _CtEmitter:
 
     # ----------------------------------------------------------------- statements
     def _ensure_boolean_condition(self, cond) -> str:
-        if isinstance(cond, IRBinary) and cond.operator in ("==", ">", "<"):
+        if isinstance(cond, (IRBinary, REBinary)) and cond.operator in (
+                "==", ">", "<", "!=", "<=", ">=", "&&", "||"):
+            return self.expr(cond, 0)
+        if isinstance(cond, REUnary) and cond.operator == "!":
             return self.expr(cond, 0)
         t = getattr(cond, "resolved_type", "")
         if t in ("boolean", "bool"):
@@ -249,6 +334,8 @@ class _CtEmitter:
         else:
             for s in self.fn.body:
                 self.emit_stmt(s, 1)
+        if self._reverse:
+            self.out.insert(1, "using reverse.")
         return "\n".join(self.out) + "\n"
 
 

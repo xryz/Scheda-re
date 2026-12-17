@@ -465,7 +465,7 @@ To parse assign from:
     return {"stmt": stmt, "next": semi_next}.
   Set is_plus to n1 is equal to "+".
   Set is_minus to n1 is equal to "-".
-  Set sign_op to either using is_plus and is_minus.
+  Set sign_op to disjunction using is_plus and is_minus.
   If sign_op:
     Set same to n2 is equal to n1.
     If same:
@@ -538,8 +538,8 @@ To parse case body from:
     Set ok1 to nxt is equal to "case".
     Set ok2 to nxt is equal to "default".
     Set ok3 to nxt is equal to "}".
-    Set ok12 to either using ok1 and ok2.
-    Set ok to either using ok12 and ok3.
+    Set ok12 to disjunction using ok1 and ok2.
+    Set ok to disjunction using ok12 and ok3.
     If negate using ok:
       Set dead to halt using "statement after break".
     return {"body": "", "next": semi_next, "flow": "break"}.
@@ -595,7 +595,7 @@ To parse switch cases from:
       Set nxt_tok to token text using toks and after_body.
       Set is_case to nxt_tok is equal to "case".
       Set is_def to nxt_tok is equal to "default".
-      Set label to either using is_case and is_def.
+      Set label to disjunction using is_case and is_def.
       If label:
         Set dead to halt using "switch fallthrough is not lifted".
     Set cond to make binary node using "==" and disc and val_node.

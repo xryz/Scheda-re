@@ -91,6 +91,10 @@ def compare(src_path: str, verbose: bool = False) -> tuple[int, int, int, int]:
             try:
                 v = target(*call_args)
             except Exception as exc:  # noqa: BLE001
+                if ro != 0:
+                    # the original died too (e.g. division by zero): both refuse
+                    passed += 1
+                    continue
                 failed += 1
                 if verbose or failed <= 5:
                     print(f"  RAISED {args}: {type(exc).__name__}: {exc} (orig {oo!r})")

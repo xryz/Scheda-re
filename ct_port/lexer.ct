@@ -18,7 +18,7 @@ To is digit code:
   expect code as integer.
   Set low to at least using code and 48.
   Set high to at most using code and 57.
-  return both using low and high.
+  return conjunction using low and high.
 
 To is number code:
   expect code as integer.
@@ -33,23 +33,23 @@ To is number code:
     return true.
   Set low to at least using code and 97.
   Set high to at most using code and 102.
-  Set lhex to both using low and high.
+  Set lhex to conjunction using low and high.
   If lhex:
     return true.
   Set ulow to at least using code and 65.
   Set uhigh to at most using code and 70.
-  return both using ulow and uhigh.
+  return conjunction using ulow and uhigh.
 
 To is ident start code:
   expect code as integer.
   Set low to at least using code and 65.
   Set high to at most using code and 90.
-  Set upper to both using low and high.
+  Set upper to conjunction using low and high.
   If upper:
     return true.
   Set llow to at least using code and 97.
   Set lhigh to at most using code and 122.
-  Set lower to both using llow and lhigh.
+  Set lower to conjunction using llow and lhigh.
   If lower:
     return true.
   return code is equal to 95.
