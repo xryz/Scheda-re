@@ -21,10 +21,64 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
 
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
+
     def test_emit_func_matches_python(self):
         passed, failed = check_emit_func(os.path.join(ROOT, "ct_port", "emit_stmt.ct"))
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
+
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
 
     def test_lexer_matches_python(self):
         passed, failed = check_lexer(os.path.join(ROOT, "ct_port", "lexer.ct"))
@@ -41,10 +95,64 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
 
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
+
     def test_emit_func_matches_python(self):
         passed, failed = check_emit_func(os.path.join(ROOT, "ct_port", "emit_stmt.ct"))
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
+
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
 
     def test_expr_matches_python(self):
         passed, failed = check_expr(os.path.join(ROOT, "ct_port", "expr.ct"))
@@ -77,10 +185,64 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
 
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
+
     def test_emit_func_matches_python(self):
         passed, failed = check_emit_func(os.path.join(ROOT, "ct_port", "emit_stmt.ct"))
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
+
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
 
     def test_types_matches_python(self):
         passed, failed, _skipped = check_types(os.path.join(ROOT, "ct_port", "types.ct"))
@@ -113,10 +275,64 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
 
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
+
     def test_emit_func_matches_python(self):
         passed, failed = check_emit_func(os.path.join(ROOT, "ct_port", "emit_stmt.ct"))
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 25)
+
+    def test_ct_cli_end_to_end(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from diff_harness_ct import CORE_SRC, compile_ct
+        from cleartext_re import emit, parse_function
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+                            os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        py = r.stdout
+        with tempfile.TemporaryDirectory() as td:
+            script = os.path.join(td, "re_to_ct.py")
+            with open(script, "w") as fh:
+                fh.write(py)
+            src = os.path.join(td, "add.c")
+            shutil.copy(os.path.join(ROOT, "examples", "add.c"), src)
+            r = subprocess.run([sys.executable, script, src], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(td, "add.ct")) as fh:
+                got = fh.read()
+            with open(src) as fh:
+                want = emit(parse_function(fh.read()), "ct")
+            self.assertEqual(got, want)
+            compile_ct(got, td)
 
 
 if __name__ == "__main__":

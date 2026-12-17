@@ -1,0 +1,26 @@
+using core.
+using io.
+using reverse.
+using stdlib.
+use tokens.
+use lexer.
+use syntax.
+use types.
+use expr.
+use stmts.
+use func.
+use emit_stmt.
+
+Set args to command line arguments using "now".
+Set nargs to length of using args.
+If nargs is less than 1:
+  Show "usage: re_to_ct <file.c>".
+Otherwise:
+  Set path to item at using args and 0.
+  Set src to read file as text using path.
+  Set tokens_joined to tokenize text using src.
+  Set fn_sexpr to parse function text using tokens_joined.
+  Set out to emit function text using fn_sexpr.
+  Set target to replace text using path and ".c" and ".ct".
+  Set count to write text to file using target and out.
+  Show target.

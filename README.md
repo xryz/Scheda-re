@@ -340,3 +340,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `emit_ct.emit`. `check_emit_stmt` 82/82, `check_emit_tail` 29/29. **68 tests green**.
 - The `.ct` port now covers the whole extension pipeline: lexer, expr, types, stmts, func,
   and the `.ct` emitter, each differentially checked against the Python implementation.
+
+
+## `.ct` port: ClearText CLI runner (2026-12-17)
+
+- Core stdlib (`82342d5`): `command line arguments` (`sys.argv[1:]`, dummy `string` arg like
+  `describe screen size using "now"` because ClearText has no zero-arg call syntax) and
+  `write text to file`.
+- `ct_port/re_to_ct.ct` — the whole pipeline as a ClearText program: reads `argv[1]` with
+  `read file as text`, `tokenize text` -> `parse function text` -> `emit function text`, writes
+  `<name>.ct` with `write text to file`. Compiled by the core compiler and run with python3;
+  output byte-identical to Python `emit_ct.emit` on add.c / ifelse.c / switch.c, and the emitted
+  `.ct` compiles. Test `test_ct_cli_end_to_end`; 69 tests green.
