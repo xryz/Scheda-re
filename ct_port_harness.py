@@ -160,6 +160,40 @@ def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     return passed, failed
 
 
+def check_types(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
+    from cleartext_re import parse_function
+    from cleartext_re.from_c import tokenize
+    ns = load_ct_module(ct_path)
+    fn = ns["parse_signature_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    passed = failed = skipped = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+        try:
+            py = parse_function(src)
+            want = (py.return_type, py.source_name,
+                    ";".join(f"{p.type_name} {p.name}" for p in py.parameters))
+        except Exception:  # noqa: BLE001
+            want = None
+        toks = " ".join(tok.text for tok in tokenize(src))
+        try:
+            r = fn(toks)
+            got = (r["return_type"], r["name"], r["params"])
+        except Exception:  # noqa: BLE001
+            got = None
+        if got == want:
+            passed += 1
+        elif got is None and want is not None and "struct" in src:
+            skipped += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH types {name}: ct={got!r} py={want!r}")
+    return passed, failed, skipped
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0

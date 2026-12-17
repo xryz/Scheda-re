@@ -176,3 +176,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   text. 25/25 expressions equal to the Python `P` parser (`ct_port_harness.py` `check_expr`).
 - Uses `reverse` `integer value`, `number value`, `map get`, record literals as nodes.
 - Core commit `ba47630` (reverse: map put/has/get, error raise, integer/number value); RE `5fd33dc`.
+
+## `.ct` port: type parser + signature (2026-12-17)
+
+- `ct_port/types.ct` — C type parser and function-signature parser in ClearText: type word scanning,
+  the C type table (`c type of key`), pointer suffix, parameter list with a `types` map
+  (`map put`), signature (`parse signature text`). `ct_port_harness.py` `check_types`:
+  **26/26 non-struct example files equal** to the Python `parse_function` signature; 5 struct
+  files skipped (struct types not ported yet — raises in `.ct`).
+- ClearText scoping fact measured: a variable `Set` inside an `If`/`Otherwise` branch does not
+  escape the block in the type checker — initialise before the branch and assign inside it.

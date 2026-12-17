@@ -1,0 +1,253 @@
+using core.
+using reverse.
+
+Export parse type from.
+Export parse param list from.
+Export parse signature from.
+Export parse signature text.
+
+To token text:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set n to length of using toks.
+  If at least using pos and n:
+    return "".
+  return item at using toks and pos.
+
+To is type word:
+  expect tok as string.
+  If tok is equal to "unsigned":
+    return true.
+  If tok is equal to "signed":
+    return true.
+  If tok is equal to "char":
+    return true.
+  If tok is equal to "short":
+    return true.
+  If tok is equal to "int":
+    return true.
+  If tok is equal to "long":
+    return true.
+  If tok is equal to "float":
+    return true.
+  If tok is equal to "double":
+    return true.
+  If tok is equal to "void":
+    return true.
+  If tok is equal to "bool":
+    return true.
+  If tok is equal to "_Bool":
+    return true.
+  If tok is equal to "size_t":
+    return true.
+  If tok is equal to "int64_t":
+    return true.
+  If tok is equal to "uint64_t":
+    return true.
+  If tok is equal to "int32_t":
+    return true.
+  If tok is equal to "uint32_t":
+    return true.
+  If tok is equal to "int16_t":
+    return true.
+  If tok is equal to "uint16_t":
+    return true.
+  If tok is equal to "int8_t":
+    return true.
+  return tok is equal to "uint8_t".
+
+To is terminal word:
+  expect tok as string.
+  If tok is equal to "int8_t":
+    return true.
+  If tok is equal to "uint8_t":
+    return true.
+  If tok is equal to "int16_t":
+    return true.
+  If tok is equal to "uint16_t":
+    return true.
+  If tok is equal to "int32_t":
+    return true.
+  If tok is equal to "uint32_t":
+    return true.
+  If tok is equal to "int64_t":
+    return true.
+  If tok is equal to "uint64_t":
+    return true.
+  If tok is equal to "size_t":
+    return true.
+  If tok is equal to "bool":
+    return true.
+  If tok is equal to "_Bool":
+    return true.
+  If tok is equal to "float":
+    return true.
+  If tok is equal to "double":
+    return true.
+  If tok is equal to "void":
+    return true.
+  return tok is equal to "char".
+
+To type words from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect parts as string.
+  Set tok to token text using toks and pos.
+  Set ok to is type word using tok.
+  If negate using ok:
+    return {"key": parts, "next": pos}.
+  Set next to pos plus 1.
+  Set joined to parts.
+  If parts is equal to "":
+    Set joined to tok.
+  Otherwise:
+    Set spaced to text together using parts and " ".
+    Set joined to text together using spaced and tok.
+  Set terminal to is terminal word using tok.
+  If terminal:
+    return {"key": joined, "next": next}.
+  Set r to type words from using toks and next and joined.
+  return {"key": r["key"], "next": r["next"]}.
+
+To c type of key:
+  expect key as string.
+  If key is equal to "void":
+    return "void".
+  If key is equal to "bool":
+    return "boolean".
+  If key is equal to "_Bool":
+    return "boolean".
+  If key is equal to "char":
+    return "int8".
+  If key is equal to "signed char":
+    return "int8".
+  If key is equal to "unsigned char":
+    return "uint8".
+  If key is equal to "short":
+    return "int16".
+  If key is equal to "unsigned short":
+    return "uint16".
+  If key is equal to "int":
+    return "int32".
+  If key is equal to "unsigned int":
+    return "uint32".
+  If key is equal to "unsigned":
+    return "uint32".
+  If key is equal to "long":
+    return "int64".
+  If key is equal to "unsigned long":
+    return "uint64".
+  If key is equal to "long long":
+    return "int64".
+  If key is equal to "unsigned long long":
+    return "uint64".
+  If key is equal to "float":
+    return "float32".
+  If key is equal to "double":
+    return "float64".
+  If key is equal to "size_t":
+    return "uint64".
+  If key is equal to "int64_t":
+    return "int64".
+  If key is equal to "uint64_t":
+    return "uint64".
+  If key is equal to "int32_t":
+    return "int32".
+  If key is equal to "uint32_t":
+    return "uint32".
+  If key is equal to "int16_t":
+    return "int16".
+  If key is equal to "uint16_t":
+    return "uint16".
+  If key is equal to "int8_t":
+    return "int8".
+  If key is equal to "uint8_t":
+    return "uint8".
+  Set dead to halt using "unsupported type".
+  return "unknown".
+
+To parse type from:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set tok to token text using toks and pos.
+  If tok is equal to "struct":
+    Set dead to halt using "struct types not ported".
+  Set r to type words from using toks and pos and "".
+  Set key to r["key"].
+  If key is equal to "":
+    Set dead to halt using "unsupported type".
+  Set resolved to c type of key using key.
+  Set nxt to r["next"].
+  Set star to token text using toks and nxt.
+  If star is equal to "*":
+    Set after_star to nxt plus 1.
+    Set star2 to token text using toks and after_star.
+    If star2 is equal to "*":
+      Set dead to halt using "pointer-to-pointer is not lifted".
+    Set joined to text together using resolved and "*".
+    return {"type": joined, "next": after_star}.
+  return {"type": resolved, "next": nxt}.
+
+To parse param list from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to ")":
+    Set nxt to pos plus 1.
+    return {"params": "", "next": nxt}.
+  Set nxt to pos plus 1.
+  If tok is equal to "void":
+    Set after_void to token text using toks and nxt.
+    If after_void is equal to ")":
+      Set after_close to nxt plus 1.
+      return {"params": "", "next": after_close}.
+  Set type_r to parse type from using toks and pos.
+  Set ty to type_r["type"].
+  Set name_pos to type_r["next"].
+  Set name to token text using toks and name_pos.
+  Set after_name to name_pos plus 1.
+  Set marked to map put using types and name and ty.
+  Set spaced to text together using ty and " ".
+  Set entry to text together using spaced and name.
+  Set sep to token text using toks and after_name.
+  If sep is equal to ",":
+    Set rest_pos to after_name plus 1.
+    Set rest_r to parse param list from using toks and rest_pos and types.
+    Set rest_params to rest_r["params"].
+    If rest_params is equal to "":
+      Set next_pos to rest_r["next"].
+      return {"params": entry, "next": next_pos}.
+    Set semi to text together using entry and ";".
+    Set joined to text together using semi and rest_params.
+    Set next_pos to rest_r["next"].
+    return {"params": joined, "next": next_pos}.
+  Set ok_close to sep is equal to ")".
+  If negate using ok_close:
+    Set dead to halt using "expected comma or close paren in parameter list".
+  Set next_pos to after_name plus 1.
+  return {"params": entry, "next": next_pos}.
+
+To parse signature from:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set types to {}.
+  Set type_r to parse type from using toks and pos.
+  Set ret to type_r["type"].
+  Set name_pos to type_r["next"].
+  Set name to token text using toks and name_pos.
+  Set open_pos to name_pos plus 1.
+  Set open_tok to token text using toks and open_pos.
+  Set ok_open to open_tok is equal to "(".
+  If negate using ok_open:
+    Set dead to halt using "expected open paren".
+  Set params_pos to open_pos plus 1.
+  Set params_r to parse param list from using toks and params_pos and types.
+  Set params_text to params_r["params"].
+  Set after to params_r["next"].
+  return {"return_type": ret, "name": name, "params": params_text, "types": types, "next": after}.
+
+To parse signature text:
+  expect tokens_text as string.
+  Set toks to split text using tokens_text and " ".
+  return parse signature from using toks and 0.
