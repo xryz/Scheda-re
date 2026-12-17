@@ -30,7 +30,7 @@ are flattened; every other integer condition is refused because ClearText requir
 from __future__ import annotations
 
 from .ir import (
-    RECall, REAssign, REBinary,
+    RECall, REAssign, REBinary, RETernary,
     REReference, RERaw, REFunction, REUnary,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
     UnsafeConstruct,
@@ -116,6 +116,40 @@ class _CtEmitter:
         self._reverse = True
         return self._hoist_text(f"differs using {a} and 0")
 
+    def _ternary(self, e) -> str:
+        cond = self._ensure_boolean_condition(e.condition)
+        rt = getattr(e, "resolved_type", "")
+        if rt in ("boolean", "bool"):
+            init = "false"
+        elif rt.startswith("float"):
+            init = "0.0"
+        elif rt == "string":
+            init = '""'
+        else:
+            init = "0"
+        self._tmp += 1
+        tmp = f"tmp_{self._tmp}"
+        pad = "  " * self._indent
+        outer_indent = self._indent
+        self._indent = outer_indent + 1
+        start = len(self._pre)
+        then_text = self.expr(e.then_expression, 0)
+        then_lines = self._pre[start:]
+        del self._pre[start:]
+        start = len(self._pre)
+        else_text = self.expr(e.otherwise_expression, 0)
+        else_lines = self._pre[start:]
+        del self._pre[start:]
+        self._indent = outer_indent
+        self._pre.append(f"{pad}Set {tmp} to {init}.")
+        self._pre.append(f"{pad}If {cond}:")
+        self._pre.extend(then_lines)
+        self._pre.append(f"{pad}  Set {tmp} to {then_text}.")
+        self._pre.append(f"{pad}Otherwise:")
+        self._pre.extend(else_lines)
+        self._pre.append(f"{pad}  Set {tmp} to {else_text}.")
+        return tmp
+
     def _operand(self, node, need: int) -> str:
         if isinstance(node, (IRBinary, REBinary)):
             lvl = _LEVEL.get(node.operator)
@@ -136,6 +170,8 @@ class _CtEmitter:
             return e.name
         if isinstance(e, RERaw):
             raise UnsafeConstruct(e.why)
+        if isinstance(e, RETernary):
+            return self._ternary(e)
         if isinstance(e, REUnary):
             if e.operator == "!":
                 t = getattr(e.operand, "resolved_type", "")

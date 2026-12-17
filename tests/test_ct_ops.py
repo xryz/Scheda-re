@@ -56,6 +56,10 @@ class CtOps(unittest.TestCase):
         ("int idiv(int a, int b) { return a / b; }", "idiv", [(7, 2), (-7, 2)],
          lambda a, b: int(a / b)),
         ("int neg(int a) { return -a; }", "neg", [(5,), (-4,)], lambda a: -a),
+        ("int tern(int a) { return a > 5 ? a : -a; }", "tern", [(9,), (2,), (-3,)],
+         lambda a: a if a > 5 else -a),
+        ("int nest(int a) { return a > 100 ? 100 : (a < 0 ? 0 : a); }", "nest",
+         [(200,), (50,), (-5,)], lambda a: 100 if a > 100 else (0 if a < 0 else a)),
     ]
 
     def test_ops_via_ct(self):

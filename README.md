@@ -458,3 +458,11 @@ python3 ct_port_harness.py ct_port/syntax.ct
   (60/60, 12/12, 0 mismatches). `tests/test_ct_ops.py` covers every lowered op + Python
   boolops through `.ct`; ct_port `.ct` port kept in parity (expr 36/36, stmt 82/82,
   tail 29/29, func 29/29). 80 tests green.
+
+
+## `.ct` emitter: ternary (2026-12-17)
+
+- `RETernary` lowers to a hoisted temp with an `If`/`Otherwise` block assigning it
+  (`Set tmp to init.` / `If cond:` / `Set tmp to then.` / `Otherwise:` / `Set tmp to else.`);
+  nested ternaries indent their own block. Verified: examples/ternary.c 12/12 equal gcc oracle;
+  ct_port port in parity (expr 36/36, tail 29/29, func 29/29). 82 tests green.

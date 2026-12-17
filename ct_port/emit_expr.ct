@@ -374,6 +374,62 @@ To emit node from:
       Set dead to halt using "unary operator has no ClearText form".
     Set after_u to ores["next"] plus 1.
     return {"pre": pre1, "text": result_text, "next": after_u, "level": 99}.
+  Set is_tern to kind is equal to "ternary".
+  If is_tern:
+    Set cpos to pos plus 3.
+    Set is_ok_cond to is bool node using toks and cpos.
+    If negate using is_ok_cond:
+      Set dead to halt using "ClearText If requires a boolean condition".
+    Set cnode to emit node from using toks and cpos and state and 0.
+    Set cond_text to cnode["text"].
+    Set tpos to cnode["next"].
+    Set counter to map get using state and "n" and 0.
+    Set newn to counter plus 1.
+    Set marked3 to map put using state and "n" and newn.
+    Set num_text to text of using newn.
+    Set tmpname to text together using "tmp_" and num_text.
+    Set outer_pad to map get using state and "indent" and "".
+    Set child_pad to text together using outer_pad and "  ".
+    Set marked1 to map put using state and "indent" and child_pad.
+    Set tnode to emit node from using toks and tpos and state and 0.
+    Set epos to tnode["next"].
+    Set enode to emit node from using toks and epos and state and 0.
+    Set marked2 to map put using state and "indent" and outer_pad.
+    Set init_t to "0".
+    Set thead to slice of using typ and 0 and 5.
+    If thead is equal to "float":
+      Set init_t to "0.0".
+    If typ is equal to "boolean":
+      Set init_t to "false".
+    If typ is equal to "bool":
+      Set init_t to "false".
+    If typ is equal to "string":
+      Set init_t to "\"\"".
+    Set l0 to text together using outer_pad and "Set ".
+    Set l1 to text together using l0 and tmpname.
+    Set l2 to text together using l1 and " to ".
+    Set l3 to text together using l2 and init_t.
+    Set assign0 to text together using l3 and ".".
+    Set i0 to text together using outer_pad and "If ".
+    Set i1 to text together using i0 and cond_text.
+    Set if_line to text together using i1 and ":".
+    Set o_line to text together using outer_pad and "Otherwise:".
+    Set s1 to text together using child_pad and "Set ".
+    Set s2 to text together using s1 and tmpname.
+    Set s3 to text together using s2 and " to ".
+    Set then_assign to text together using s3 and tnode["text"].
+    Set then_line to text together using then_assign and ".".
+    Set else_assign to text together using s3 and enode["text"].
+    Set else_line to text together using else_assign and ".".
+    Set b1 to join lines using assign0 and if_line.
+    Set b2 to join lines using b1 and tnode["pre"].
+    Set b3 to join lines using b2 and then_line.
+    Set b4 to join lines using b3 and o_line.
+    Set b5 to join lines using b4 and enode["pre"].
+    Set block to join lines using b5 and else_line.
+    Set pre_all to join lines using cnode["pre"] and block.
+    Set after_t to enode["next"] plus 1.
+    return {"pre": pre_all, "text": tmpname, "next": after_t, "level": 99}.
   Set dead to halt using "ClearText target cannot express node".
   return {"pre": "", "text": "", "next": pos, "level": 99}.
 
