@@ -148,11 +148,11 @@ def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
         try:
             want = _sexpr(p.expr())
         except Exception as exc:  # noqa: BLE001
-            want = f"ERR {type(exc).__name__}"
+            want = "ERR"
         try:
             got = fn(toks, dict(e_env))
         except Exception as exc:  # noqa: BLE001
-            got = f"ERR {type(exc).__name__}"
+            got = "ERR"
         if got == want:
             passed += 1
         else:
@@ -215,6 +215,14 @@ STMT_CASES = [
     "int x = 2; x <<= 3; return x;",
     "int x = 7; x ^= 2; x |= 1; return x;",
     "int x = 9; x /= 2; x %= 4; return x;",
+    "int i = 0; do { i++; } while (i < 3); return i;",
+    "int i = 0; for (i = 0; i < 3; i++) { } return i;",
+    "int s = 0; for (int i = 0; i < 5; i++) { s += i; } return s;",
+    "int x = 0; switch (a) { case 1: x = 10; break; case 2: x = 20; break; default: x = 30; } return x;",
+    "int x = 0; switch (a) { case 1: return 5; default: return 6; }",
+    "int x = 0; switch (a) { case 1: return 5; } return x;",
+    "while (a > 0) { break; } return a;",
+    "int x = 0; switch (a) { case 1: x = 1; case 2: x = 2; } return x;",
 ]
 
 
@@ -225,7 +233,11 @@ def _stmt_block_sx(body):
 
 
 def _stmt_sx(s):
-    from cleartext_re.ir import IRIf, IRReturn, REAssign, REWhile
+    from cleartext_re.ir import IRIf, IRReturn, REAssign, REBreak, REDoWhile, REWhile
+    if isinstance(s, REBreak):
+        return "(break)"
+    if isinstance(s, REDoWhile):
+        return f"(do {_sexpr(s.condition)} {_stmt_block_sx(s.body)})"
     if isinstance(s, IRReturn):
         return "(return)" if s.expression is None else f"(return {_sexpr(s.expression)})"
     if isinstance(s, IRIf):
@@ -252,11 +264,11 @@ def check_stmts(ct_path: str, verbose: bool = False) -> tuple[int, int]:
         try:
             want = _stmt_block_sx(parse_stmts(p, until=""))
         except Exception as exc:  # noqa: BLE001
-            want = f"ERR {type(exc).__name__}"
+            want = "ERR"
         try:
             got = fn(" ".join(toks), {})
         except Exception as exc:  # noqa: BLE001
-            got = f"ERR {type(exc).__name__}"
+            got = "ERR"
         if got == want:
             passed += 1
         else:

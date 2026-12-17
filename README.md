@@ -206,3 +206,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   to the same `(assign store …)` S-expressions as the Python lowering. `check_stmts`: **18/18
   snippets equal**.
 - Still not ported: `for`/`switch`/`do`, arrays/structs, call statements.
+
+## `.ct` port: `for`, `do/while`, `switch`, `break` (2026-12-17)
+
+- `ct_port/stmts.ct` extended: `do ... while (c);`, `for (init; cond; step) body` (lowered to
+  `if (1) { init; while (cond) { body; step; } }` exactly like Python), `switch` with
+  `case`/`default` labels (if/else chain over `==`, `break;` cases, fallthrough refused),
+  `break;`. The statement parser now takes a terminator token so `for` steps parse without `;`.
+  `check_stmts`: **26/26 snippets equal** to the Python parser (including a fallthrough
+  refusal matched as error-on-both-sides).
+- Still not ported: `continue`, arrays, structs, call statements.
