@@ -76,6 +76,21 @@ To hoist text:
   Set line to text together using d and ".".
   return {"pre": line, "text": tmpname}.
 
+To maybe wrap uint:
+  expect typ as string.
+  expect tmp as string.
+  expect state as object.
+  Set head4 to slice of using typ and 0 and 4.
+  If head4 is equal to "uint":
+    Set nt to length of using typ.
+    Set bits_t to slice of using typ and 4 and nt.
+    Set w1 to text together using "wrap unsigned using " and tmp.
+    Set w2 to text together using w1 and " and ".
+    Set w3 to text together using w2 and bits_t.
+    Set hr to hoist text using w3 and state.
+    return {"pre": hr["pre"], "text": hr["text"]}.
+  return {"pre": "", "text": tmp}.
+
 To arg from:
   expect toks as iterable[string].
   expect pos as number.
@@ -268,8 +283,10 @@ To emit node from:
       Set call3 to text together using call2 and right_r["text"].
       Set hr0 to hoist text using call3 and state.
       Set pre1 to join lines using pre0 and hr0["pre"].
+      Set wr to maybe wrap uint using typ and hr0["text"] and state.
+      Set pre1 to join lines using pre1 and wr["pre"].
       Set after0 to right_r["next"] plus 1.
-      return {"pre": pre1, "text": hr0["text"], "next": after0, "level": 99}.
+      return {"pre": pre1, "text": wr["text"], "next": after0, "level": 99}.
     Set div_op to atom is equal to "/".
     If div_op:
       Set thead to slice of using typ and 0 and 5.
@@ -285,8 +302,10 @@ To emit node from:
         Set call3 to text together using call2 and right_r["text"].
         Set hr0 to hoist text using call3 and state.
         Set pre1 to join lines using pre0 and hr0["pre"].
+        Set wr to maybe wrap uint using typ and hr0["text"] and state.
+        Set pre1 to join lines using pre1 and wr["pre"].
         Set after0 to right_r["next"] plus 1.
-        return {"pre": pre1, "text": hr0["text"], "next": after0, "level": 99}.
+        return {"pre": pre1, "text": wr["text"], "next": after0, "level": 99}.
     Set lvl to level of operator using atom.
     Set no_phrase to lvl is equal to 99.
     If no_phrase:
@@ -299,10 +318,17 @@ To emit node from:
     Set pre to join lines using left["pre"] and right["pre"].
     Set phr to phrase for operator using atom.
     Set a to text together using left["text"] and phr.
-    Set text to text together using a and right["text"].
+    Set text0 to text together using a and right["text"].
     Set close to right["next"].
     Set after to close plus 1.
-    return {"pre": pre, "text": text, "next": after, "level": lvl}.
+    Set head4b to slice of using typ and 0 and 4.
+    If head4b is equal to "uint":
+      Set hrw to hoist text using text0 and state.
+      Set prew to join lines using pre and hrw["pre"].
+      Set wr2 to maybe wrap uint using typ and hrw["text"] and state.
+      Set prew2 to join lines using prew and wr2["pre"].
+      return {"pre": prew2, "text": wr2["text"], "next": after, "level": 99}.
+    return {"pre": pre, "text": text0, "next": after, "level": lvl}.
   Set is_call to kind is equal to "call".
   If is_call:
     Set args_start to pos plus 4.

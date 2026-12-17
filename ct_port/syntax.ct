@@ -77,6 +77,18 @@ To ct type:
               Otherwise:
                 If name is equal to "string":
                   Set result to "string".
+                Otherwise:
+                  If name is equal to "uint8":
+                    Set result to "integer".
+                  Otherwise:
+                    If name is equal to "uint16":
+                      Set result to "integer".
+                    Otherwise:
+                      If name is equal to "uint32":
+                        Set result to "integer".
+                      Otherwise:
+                        If name is equal to "uint64":
+                          Set result to "integer".
   return result.
 
 To is letter code:

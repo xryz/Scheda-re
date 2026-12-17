@@ -466,3 +466,12 @@ python3 ct_port_harness.py ct_port/syntax.ct
   (`Set tmp to init.` / `If cond:` / `Set tmp to then.` / `Otherwise:` / `Set tmp to else.`);
   nested ternaries indent their own block. Verified: examples/ternary.c 12/12 equal gcc oracle;
   ct_port port in parity (expr 36/36, tail 29/29, func 29/29). 82 tests green.
+
+
+## `.ct` emitter: unsigned integers (2026-12-17)
+
+- `uint8/16/32/64` map to ClearText `integer`; unsigned parameters are wrapped at function
+  entry (`Set a to wrap unsigned using a and 32.`) and every unsigned arithmetic/bitwise/shift
+  result is wrapped at its width (`wrap unsigned using tmp and 32`). Verified via gcc oracle:
+  bits.c 60/60, wrapu.c 12/12, compound.c 60/60, 0 mismatches. `ct_port/syntax.ct` accepts
+  uint types; parity retained (expr 36/36, tail 29/29, func 29/29). 80 tests green.

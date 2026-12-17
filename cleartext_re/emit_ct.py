@@ -16,7 +16,9 @@ without changing the program, and refuses the rest with `UnsafeConstruct`:
            -> bitwise and/or/xor/not, shift left/right; `%` -> remainder; integer `/` ->
            integer divide; unary `-` -> `0 minus x`; C int truthiness -> `x is equal to 0`.
 
-  refused  unsigned or narrow-width-dependent types/ops, casts, arrays, structs, pointers,
+  unsigned integer types map to `integer` and are wrapped: parameters at entry and every
+           unsigned arithmetic result go through `wrap unsigned using x and <bits>`.
+  refused  casts, arrays, structs, pointers,
            `while`/`for`/`do` (ClearText has only Repeat-for-each), `break`/`continue`,
            ternary, zero-arg calls.
 
@@ -62,7 +64,8 @@ def ct_name(identifier: str) -> str:
 
 
 def ct_type(resolved: str) -> str:
-    if resolved in ("int8", "int16", "int32", "int64"):
+    if resolved in ("int8", "int16", "int32", "int64",
+                    "uint8", "uint16", "uint32", "uint64"):
         return "integer"
     if resolved == "float64":
         return "number"
@@ -115,6 +118,14 @@ class _CtEmitter:
             return a
         self._reverse = True
         return self._hoist_text(f"differs using {a} and 0")
+
+    def _wrap_uint(self, e, tmp: str) -> str:
+        rt = getattr(e, "resolved_type", "")
+        if not rt.startswith("uint"):
+            return tmp
+        self._reverse = True
+        bits = rt[4:]
+        return self._hoist_text(f"wrap unsigned using {tmp} and {bits}")
 
     def _ternary(self, e) -> str:
         cond = self._ensure_boolean_condition(e.condition)
@@ -190,12 +201,14 @@ class _CtEmitter:
             if e.operator == "~":
                 self._reverse = True
                 a = self._simple(e.operand)
-                return self._hoist_text(f"bitwise not using {a}")
+                tmp = self._hoist_text(f"bitwise not using {a}")
+                return self._wrap_uint(e, tmp)
             if e.operator == "-":
                 a = self._simple(e.operand)
                 rt = getattr(e, "resolved_type", "")
                 zero = "0.0" if rt.startswith("float") else "0"
-                return self._hoist_text(f"{zero} minus {a}")
+                tmp = self._hoist_text(f"{zero} minus {a}")
+                return self._wrap_uint(e, tmp)
             raise UnsafeConstruct(f"unary {e.operator!r} has no ClearText form")
         if isinstance(e, RECall):
             if not e.args:
@@ -217,14 +230,16 @@ class _CtEmitter:
                 self._reverse = True
                 a = self._simple(e.left)
                 b = self._simple(e.right)
-                return self._hoist_text(f"{_REVERSE_BIN[op]} using {a} and {b}")
+                tmp = self._hoist_text(f"{_REVERSE_BIN[op]} using {a} and {b}")
+                return self._wrap_uint(e, tmp)
             if op == "/":
                 rt = getattr(e, "resolved_type", "")
                 if not rt.startswith("float"):
                     self._reverse = True
                     a = self._simple(e.left)
                     b = self._simple(e.right)
-                    return self._hoist_text(f"integer divide using {a} and {b}")
+                    tmp = self._hoist_text(f"integer divide using {a} and {b}")
+                    return self._wrap_uint(e, tmp)
             if op not in _PHRASE:
                 raise UnsafeConstruct(f"operator {op!r} has no ClearText phrase")
             lvl = _LEVEL[op]
@@ -232,7 +247,10 @@ class _CtEmitter:
                 return self._hoist(e)
             left = self._operand(e.left, lvl)
             right = self._operand(e.right, lvl + 1)
-            return f"{left}{_PHRASE[op]}{right}"
+            text = f"{left}{_PHRASE[op]}{right}"
+            if getattr(e, "resolved_type", "").startswith("uint"):
+                return self._wrap_uint(e, self._hoist_text(text))
+            return text
         raise UnsafeConstruct(f"ClearText target cannot express {type(e).__name__}")
 
     # ----------------------------------------------------------------- statements
@@ -360,6 +378,11 @@ class _CtEmitter:
         self.out = ["using core.", "", f"To {ct_name(self.fn.source_name)}:"]
         for p in self.fn.parameters:
             self.out.append(f"  expect {p.name} as {ct_type(p.type_name)}.")
+        for p in self.fn.parameters:
+            if p.type_name.startswith("uint"):
+                bits = p.type_name[4:]
+                self.out.append(f"  Set {p.name} to wrap unsigned using {p.name} and {bits}.")
+                self._reverse = True
         if self._has_return(self.fn.body) and any(
                 isinstance(s, IRIf) for s in self.fn.body):
             init = {"integer": "0", "number": "0.0", "boolean": "false", "string": '""'}

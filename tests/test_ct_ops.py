@@ -29,6 +29,15 @@ def load(src: str, name: str):
     return ns[name]
 
 
+def _mix_ref(a, b):
+    m = 2 ** 32
+    x = (a % m) ^ (b % m)
+    x |= 3
+    x = (x << 1) % m
+    y = (b % m) >> 1
+    return (x + y) % m
+
+
 class CtOps(unittest.TestCase):
     CASES = [
         ("int le(int a, int b) { return a <= b; }", "le", [(1, 2), (2, 2), (3, 2)],
@@ -60,6 +69,10 @@ class CtOps(unittest.TestCase):
          lambda a: a if a > 5 else -a),
         ("int nest(int a) { return a > 100 ? 100 : (a < 0 ? 0 : a); }", "nest",
          [(200,), (50,), (-5,)], lambda a: 100 if a > 100 else (0 if a < 0 else a)),
+        ("unsigned int wrapu(unsigned int a) { return a + 1; }", "wrapu",
+         [(0,), (7,), (-1,)], lambda a: (a + 1) % 2 ** 32),
+        ("unsigned int mix(unsigned int a, unsigned int b) { a ^= b; a |= 3; a <<= 1; b >>= 1; a += b; return a; }",
+         "mix", [(0, -1), (5, 9)], None),
     ]
 
     def test_ops_via_ct(self):
@@ -67,8 +80,9 @@ class CtOps(unittest.TestCase):
             fn = parse_function(src)
             ct = emit(fn, "ct")
             gen = load(ct, name)
+            f = ref if ref is not None else (_mix_ref if name == "mix" else None)
             for args in vectors:
-                self.assertEqual(gen(*args), ref(*args), (name, args, ct))
+                self.assertEqual(gen(*args), f(*args), (name, args, ct))
 
     def test_python_boolops(self):
         from cleartext_re import parse_python_function

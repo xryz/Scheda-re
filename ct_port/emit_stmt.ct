@@ -505,6 +505,25 @@ To emit function text:
       Set c to text together using b and pct.
       Set line to text together using c and ".".
       Set expects_out to join stmt lines using expects_out and line.
+  Set wraps_out to "".
+  If negate using no_params:
+    Set wpairs to split text using params_tok and ";".
+    Repeat for each wpair in wpairs:
+      Set wbits to split text using wpair and "~".
+      Set wty_enc to item at using wbits and 0.
+      Set wname to item at using wbits and 1.
+      Set wty to decode type token using wty_enc.
+      Set wh4 to slice of using wty and 0 and 4.
+      If wh4 is equal to "uint":
+        Set wtn to length of using wty.
+        Set wb to slice of using wty and 4 and wtn.
+        Set wa to text together using "  Set " and wname.
+        Set wb1 to text together using wa and " to wrap unsigned using ".
+        Set wc to text together using wb1 and wname.
+        Set wd to text together using wc and " and ".
+        Set we to text together using wd and wb.
+        Set wline to text together using we and ".".
+        Set wraps_out to join stmt lines using wraps_out and wline.
   Set block_pos to close_pos plus 1.
   Set has_ret to has return block using toks and block_pos.
   Set has_ret_b to conjunction using has_ret and true.
@@ -514,6 +533,9 @@ To emit function text:
   Set use_tail to conjunction using has_ret_b and has_if_b.
   Set bstart to block_pos plus 2.
   Set state to {"n": 0, "indent": "  "}.
+  Set w_empty to wraps_out is equal to "".
+  If negate using w_empty:
+    Set wmarked to map put using state and "rev" and 1.
   If use_tail:
     Set init_text to "0".
     Set is_num to ret_ct is equal to "number".
@@ -534,7 +556,8 @@ To emit function text:
     If falls_b:
       Set dead to halt using "function can fall off the end without returning".
     Set out1 to join stmt lines using out and expects_out.
-    Set out2 to join stmt lines using out1 and init_line.
+    Set out1w to join stmt lines using out1 and wraps_out.
+    Set out2 to join stmt lines using out1w and init_line.
     Set out3 to join stmt lines using out2 and tail_out.
     Set ret_line to "  return result.".
     Set out4 to join stmt lines using out3 and ret_line.
@@ -543,7 +566,8 @@ To emit function text:
   Set stmts_r to emit stmts seq from using toks and bstart and state and "  ".
   Set stmts_out to stmts_r["out"].
   Set out1 to join stmt lines using out and expects_out.
-  Set out2 to join stmt lines using out1 and stmts_out.
+  Set out1w to join stmt lines using out1 and wraps_out.
+  Set out2 to join stmt lines using out1w and stmts_out.
   Set nlt to text together using out2 and "\n".
   return add reverse header using nlt and state.
 
