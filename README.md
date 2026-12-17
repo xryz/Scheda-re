@@ -258,3 +258,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
 - `take token` moved to `ct_port/tokens.ct` (shared; `expr.ct` cannot import `stmts.ct` without a
   cycle). `check_stmts` **31/31 equal**; `check_func` **20/31 equal, 11 unported** (pointers,
   arrays, structs).
+
+
+## `.ct` port: arrays (2026-12-17)
+
+- `ct_port/expr.ct`: postfix `[i]` indexing (`REIndex`), `a[0][1]` refused, non-array index refused —
+  `check_expr` **40/40 equal**.
+- `ct_port/stmts.ct`: array declarator `T xs[N]` (`declarator from`), array zero
+  `(int32[4] zero)`, index store `xs[i] = e;` (`REIndexAssign`); initialiser lists still refused —
+  `check_stmts` **35/35 equal**; `check_func` **26/31 equal, 5 unported** (structs only).
+- Enhanced-CT: quote-aware paren scanning (`Show "(";` stays a string) — `verify.py` 5/5.

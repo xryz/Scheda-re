@@ -113,9 +113,11 @@ def _sexpr(n):
         return f"({t} ref {n.name})"
     if isinstance(n, REUnary):
         return f"({t} un {n.operator} {_sexpr(n.operand)})"
-    from cleartext_re.ir import (REAddressOf, RECast, REDeref, RETernary, REZero)
+    from cleartext_re.ir import (REAddressOf, RECast, REDeref, REIndex, RETernary, REZero)
     if isinstance(n, RECast):
         return f"({t} cast {_sexpr(n.operand)})"
+    if isinstance(n, REIndex):
+        return f"({t} index {_sexpr(n.collection)} {_sexpr(n.index)})"
     if isinstance(n, REZero):
         return f"({t} zero)"
     if isinstance(n, REAddressOf):
@@ -147,7 +149,8 @@ EXPR_CASES = [
     ("a > 0 ? a : -a", None), ("a ? 1 : 2", {}), ("a ? b : (a ? 1 : 2)", None),
 ]
 EXPR_ENV = {"a": "int32", "b": "int32", "u": "uint32", "x": "float64",
-            "c": "int16", "flag": "boolean", "p": "int32*", "q": "int32*"}
+            "c": "int16", "flag": "boolean", "p": "int32*", "q": "int32*",
+            "i": "int32", "xs": "int32[4]"}
 
 
 def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
@@ -247,6 +250,8 @@ STMT_CASES = [
     "int x = 1; x = a ? x : 2; return x;",
     "int x = 1; int *p = &x; *p = 5; return x;",
     "int *p; return p == 0;",
+    "int xs[4]; xs[0] = 3; xs[1] = xs[0] + xs[2]; return xs[1];",
+    "int xs[4]; return xs[0];",
 ]
 
 
@@ -258,7 +263,10 @@ def _stmt_block_sx(body):
 
 def _stmt_sx(s):
     from cleartext_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
-                                 REPointerAssign, REWhile)
+                                 REIndexAssign, REPointerAssign, REWhile)
+    if isinstance(s, REIndexAssign):
+        ty = s.type.resolved_type if s.type else ""
+        return f"(idxassign {ty} {s.collection.name} {_sexpr(s.index)} {_sexpr(s.value)})"
     if isinstance(s, REPointerAssign):
         ty = s.type.resolved_type if s.type else ""
         return f"(ptrassign {ty} {s.pointer.name} {_sexpr(s.value)})"

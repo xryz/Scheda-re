@@ -30,6 +30,11 @@ To is ident token:
 
 To zero node:
   expect ty as string.
+  Set is_arr to text contains using ty and "[".
+  If is_arr:
+    Set pre to text together using "(" and ty.
+    Set mid to text together using pre and " zero".
+    return text together using mid and ")".
   Set zn to length of using ty.
   Set zl to zn minus 1.
   Set zch to slice of using ty and zl and zn.
@@ -179,19 +184,46 @@ To parse while from:
   Set stmt to text together using c and ")".
   return {"stmt": stmt, "next": after}.
 
+To declarator from:
+  expect toks as iterable[string].
+  expect after_name as number.
+  expect ty as string.
+  Set tok to token text using toks and after_name.
+  If tok is equal to "[":
+    Set size_pos to after_name plus 1.
+    Set size_tok to token text using toks and size_pos.
+    Set close_pos to size_pos plus 1.
+    Set close_tok to token text using toks and close_pos.
+    Set ok to close_tok is equal to "]".
+    If negate using ok:
+      Set dead to halt using "expected close bracket".
+    Set joined to text together using ty and "[".
+    Set with_size to text together using joined and size_tok.
+    Set full to text together using with_size and "]".
+    Set after to close_pos plus 1.
+    return {"ty": full, "next": after}.
+  return {"ty": ty, "next": after_name}.
+
 To parse decl from:
   expect toks as iterable[string].
   expect pos as number.
   expect types as object.
   Set r to parse type from using toks and pos.
-  Set ty to r["type"].
+  Set base_ty to r["type"].
   Set name_pos to r["next"].
   Set name to token text using toks and name_pos.
-  Set after_name to name_pos plus 1.
+  Set after_name0 to name_pos plus 1.
+  Set dec to declarator from using toks and after_name0 and base_ty.
+  Set ty to dec["ty"].
+  Set after_name to dec["next"].
   Set marked to map put using types and name and ty.
   Set tok to token text using toks and after_name.
-  If tok is equal to "[":
-    Set dead to halt using "array declarations not ported".
+  If tok is equal to "=":
+    Set after_eq to after_name plus 1.
+    Set val_tok to token text using toks and after_eq.
+    Set is_brace to val_tok is equal to "{".
+    If is_brace:
+      Set dead to halt using "initialiser list not ported".
   If tok is equal to "=":
     Set val_start to after_name plus 1.
     Set e_r to parse expr from using toks and val_start and types.
@@ -216,6 +248,31 @@ To parse assign from:
   Set n2_pos to pos plus 2.
   Set n2 to token text using toks and n2_pos.
   Set ty to map get using types and name and "".
+  If n1 is equal to "[":
+    Set idx_start to pos plus 2.
+    Set idx_r to parse expr from using toks and idx_start and types.
+    Set idx_node to idx_r["node"].
+    Set close_pos to idx_r["next"].
+    Set after_close to take token using toks and close_pos and "]".
+    Set val_start_i to take token using toks and after_close and "=".
+    Set e_r to parse expr from using toks and val_start_i and types.
+    Set node to e_r["node"].
+    Set semi_pos to e_r["next"].
+    Set semi_next to take token using toks and semi_pos and term.
+    Set has_arr to text contains using ty and "[".
+    If negate using has_arr:
+      Set dead to halt using "indexed store on non-array".
+    Set br to find text using ty and "[".
+    Set elem to slice of using ty and 0 and br.
+    Set pre to text together using "(idxassign " and elem.
+    Set a to text together using pre and " ".
+    Set b to text together using a and name.
+    Set c to text together using b and " ".
+    Set d to text together using c and idx_node.
+    Set e to text together using d and " ".
+    Set f to text together using e and node.
+    Set stmt to text together using f and ")".
+    return {"stmt": stmt, "next": semi_next}.
   Set is_plus to n1 is equal to "+".
   Set is_minus to n1 is equal to "-".
   Set sign_op to either using is_plus and is_minus.

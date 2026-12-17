@@ -374,6 +374,41 @@ To parse call from:
   Set after to args_r["next"].
   return {"node": node, "next": after}.
 
+To make index node:
+  expect elem as string.
+  expect coll as string.
+  expect idx as string.
+  Set a to text together using "(" and elem.
+  Set b to text together using a and " index ".
+  Set c to text together using b and coll.
+  Set d to text together using c and " ".
+  Set e to text together using d and idx.
+  return text together using e and ")".
+
+To postfix loop:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect node as string.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "[":
+    Set idx_start to pos plus 1.
+    Set idx_r to parse expr from using toks and idx_start and types.
+    Set idx_node to idx_r["node"].
+    Set close_pos to idx_r["next"].
+    Set after to take token using toks and close_pos and "]".
+    Set rt to node type using node.
+    Set has_arr to text contains using rt and "[".
+    If negate using has_arr:
+      Set dead to halt using "indexing a non-array".
+    Set br to find text using rt and "[".
+    Set elem to slice of using rt and 0 and br.
+    Set combined to make index node using elem and node and idx_node.
+    return postfix loop using toks and after and combined and types.
+  If tok is equal to ".":
+    Set dead to halt using "field access not ported".
+  return {"node": node, "next": pos}.
+
 To parse primary from:
   expect toks as iterable[string].
   expect pos as number.
@@ -446,7 +481,9 @@ To parse primary from:
           Set result to {"node": node, "next": nxt}.
       Otherwise:
         Set dead to halt using "unexpected token in expression".
-  return result.
+  Set pnode to result["node"].
+  Set pnext to result["next"].
+  return postfix loop using toks and pnext and pnode and types.
 
 To parse unary from:
   expect toks as iterable[string].
