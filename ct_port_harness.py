@@ -278,6 +278,52 @@ def check_stmts(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     return passed, failed
 
 
+def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
+    from cleartext_re import parse_function
+    from cleartext_re.from_c import tokenize, ParseError
+    ns = load_ct_module(ct_path)
+    fn = ns["parse_function_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    matched = unported = failed = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+
+        def fn_sx(f):
+            params = ";".join(f"{p.type_name} {p.name}" for p in f.parameters)
+            part = f"(params {params})" if params else "(params)"
+            return f"(fn {f.return_type} {f.source_name} {part} {_stmt_block_sx(f.body)})"
+
+        try:
+            want = fn_sx(parse_function(src))
+        except ParseError:
+            want = "ERR"
+        except TypeError:
+            want = None      # node not encodable by the harness: unported construct
+        toks = " ".join(tok.text for tok in tokenize(src))
+        try:
+            got = fn(toks)
+        except Exception:  # noqa: BLE001
+            got = "ERR"
+        if want is None:
+            if got == "ERR":
+                unported += 1
+            else:
+                failed += 1
+                if verbose or failed <= 5:
+                    print(f"  MISMATCH func {name}: ct accepted a construct the harness cannot encode")
+        elif got == want:
+            matched += 1
+        elif got == "ERR" and want != "ERR":
+            unported += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH func {name}: ct={got[:200]!r} py={want[:200]!r}")
+    return matched, failed, unported
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0

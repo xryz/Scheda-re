@@ -5,8 +5,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from ct_port_harness import (check_expr, check_lexer, check_stmts, check_syntax,  # noqa: E402
-                              check_types)
+from ct_port_harness import (check_expr, check_func, check_lexer, check_stmts,  # noqa: E402
+                              check_syntax, check_types)
 
 
 class CtPort(unittest.TestCase):
@@ -30,6 +30,12 @@ class CtPort(unittest.TestCase):
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 9)
 
+    def test_func_matches_python(self):
+        matched, failed, unported = check_func(os.path.join(ROOT, "ct_port", "func.ct"))
+        self.assertEqual(failed, 0)
+        self.assertGreaterEqual(matched, 16)
+        self.assertEqual(matched + unported, 31)
+
     def test_types_matches_python(self):
         passed, failed, _skipped = check_types(os.path.join(ROOT, "ct_port", "types.ct"))
         self.assertEqual(failed, 0)
@@ -39,6 +45,12 @@ class CtPort(unittest.TestCase):
         passed, failed = check_stmts(os.path.join(ROOT, "ct_port", "stmts.ct"))
         self.assertEqual(failed, 0)
         self.assertGreaterEqual(passed, 9)
+
+    def test_func_matches_python(self):
+        matched, failed, unported = check_func(os.path.join(ROOT, "ct_port", "func.ct"))
+        self.assertEqual(failed, 0)
+        self.assertGreaterEqual(matched, 16)
+        self.assertEqual(matched + unported, 31)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,42 @@
+using core.
+using reverse.
+use tokens.
+use lexer.
+use syntax.
+use types.
+use stmts.
+
+Export parse function text.
+
+To parse function text:
+  expect tokens_text as string.
+  Set toks to split text using tokens_text and " ".
+  Set sig to parse signature from using toks and 0.
+  Set ret to sig["return_type"].
+  Set name to sig["name"].
+  Set params to sig["params"].
+  Set types_map to sig["types"].
+  Set sig_next to sig["next"].
+  Set open_next to take token using toks and sig_next and "{".
+  Set body_r to parse stmts from using toks and open_next and types_map.
+  Set body to body_r["body"].
+  Set after to body_r["next"].
+  Set leftover to token text using toks and after.
+  Set no_left to leftover is equal to "".
+  If negate using no_left:
+    Set dead to halt using "trailing tokens after function".
+  Set blk to block text using body.
+  Set params_part to "(params)".
+  Set p_empty to params is equal to "".
+  If negate using p_empty:
+    Set pre to text together using "(params " and params.
+    Set params_part to text together using pre and ")".
+  Set a to text together using "(fn " and ret.
+  Set b to text together using a and " ".
+  Set c to text together using b and name.
+  Set d to text together using c and " ".
+  Set e to text together using d and params_part.
+  Set f to text together using e and " ".
+  Set g to text together using f and blk.
+  Set stmt to text together using g and ")".
+  return stmt.

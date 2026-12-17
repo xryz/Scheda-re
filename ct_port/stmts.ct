@@ -7,6 +7,9 @@ use types.
 use tokens.
 
 Export parse stmts text.
+Export parse stmts from.
+Export block text.
+Export take token.
 
 To block text:
   expect body as string.

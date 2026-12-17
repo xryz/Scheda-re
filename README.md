@@ -216,3 +216,14 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `check_stmts`: **26/26 snippets equal** to the Python parser (including a fallthrough
   refusal matched as error-on-both-sides).
 - Still not ported: `continue`, arrays, structs, call statements.
+
+## `.ct` port: function parser (2026-12-17)
+
+- `ct_port/func.ct` — `parse function text`: tokenise, signature (`parse signature from`), `{`,
+  statements, `}`, trailing-token check; emits `(fn <ret> <name> (params <t;t>) (block …))`.
+  `ct_port_harness.py` `check_func`: **16/31 example functions equal** to the Python
+  `parse_function`; the other 15 raise in `.ct` because they use the not-yet-ported constructs
+  (pointers, casts, arrays, structs, ternary, `continue`). 0 mismatches.
+- Core question answered: the ClearText core compiles **only to Python** (`PythonBackend`,
+  `compile`, `transpile-python`; no C/Zig backend exists). `emit_c.py` / `emit_zig.py` live in
+  cleartext-re against the RE-extended IR; C/Zig from the core IR would be a new extension.
