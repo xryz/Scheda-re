@@ -77,6 +77,43 @@ To assign node:
   Set g to text together using f and value.
   return text together using g and ")".
 
+To incdec node:
+  expect op as string.
+  expect name as string.
+  expect ty as string.
+  Set ref_ty to ty.
+  If ty is equal to "":
+    Set ref_ty to "unknown".
+  Set ref to make ref node using ref_ty and name.
+  Set one to "(int32 int 1)".
+  Set value to make binary node using op and ref and one.
+  return assign node using "store" and ty and name and value.
+
+To compound node:
+  expect op as string.
+  expect name as string.
+  expect ty as string.
+  expect rhs as string.
+  Set ref_ty to ty.
+  If ty is equal to "":
+    Set ref_ty to "unknown".
+  Set ref to make ref node using ref_ty and name.
+  Set value to make binary node using op and ref and rhs.
+  return assign node using "store" and ty and name and value.
+
+To parse prefix incdec from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set op to token text using toks and pos.
+  Set name_pos to pos plus 2.
+  Set name to token text using toks and name_pos.
+  Set semi_pos to name_pos plus 1.
+  Set semi_next to take token using toks and semi_pos and ";".
+  Set ty to map get using types and name and "".
+  Set stmt to incdec node using op and name and ty.
+  return {"stmt": stmt, "next": semi_next}.
+
 To parse return from:
   expect toks as iterable[string].
   expect pos as number.
@@ -173,15 +210,37 @@ To parse assign from:
   expect pos as number.
   expect types as object.
   Set name to token text using toks and pos.
-  Set eq_pos to pos plus 1.
-  Set val_start to take token using toks and eq_pos and "=".
-  Set e_r to parse binary from using toks and val_start and 0 and types.
-  Set node to e_r["node"].
-  Set semi_pos to e_r["next"].
-  Set semi_next to take token using toks and semi_pos and ";".
+  Set n1_pos to pos plus 1.
+  Set n1 to token text using toks and n1_pos.
+  Set n2_pos to pos plus 2.
+  Set n2 to token text using toks and n2_pos.
   Set ty to map get using types and name and "".
+  Set is_plus to n1 is equal to "+".
+  Set is_minus to n1 is equal to "-".
+  Set sign_op to either using is_plus and is_minus.
+  If sign_op:
+    Set same to n2 is equal to n1.
+    If same:
+      Set semi_pos to pos plus 3.
+      Set semi_next to take token using toks and semi_pos and ";".
+      Set stmt to incdec node using n1 and name and ty.
+      return {"stmt": stmt, "next": semi_next}.
+  Set is_eq to n2 is equal to "=".
+  If is_eq:
+    Set val_start to pos plus 3.
+    Set e_r to parse binary from using toks and val_start and 0 and types.
+    Set node to e_r["node"].
+    Set semi_pos2 to e_r["next"].
+    Set semi_next2 to take token using toks and semi_pos2 and ";".
+    Set stmt to compound node using n1 and name and ty and node.
+    return {"stmt": stmt, "next": semi_next2}.
+  Set val_next to take token using toks and n1_pos and "=".
+  Set e_r to parse binary from using toks and val_next and 0 and types.
+  Set node to e_r["node"].
+  Set semi_pos3 to e_r["next"].
+  Set semi_next3 to take token using toks and semi_pos3 and ";".
   Set stmt to assign node using "store" and ty and name and node.
-  return {"stmt": stmt, "next": semi_next}.
+  return {"stmt": stmt, "next": semi_next3}.
 
 To parse stmt from:
   expect toks as iterable[string].
@@ -202,6 +261,15 @@ To parse stmt from:
     return {"stmt": block, "next": next_pos}.
   If tok is equal to "struct":
     Set dead to halt using "struct declarations not ported".
+  Set pos1 to pos plus 1.
+  Set after_tok to token text using toks and pos1.
+  Set after_same to after_tok is equal to tok.
+  If tok is equal to "+":
+    If after_same:
+      return parse prefix incdec from using toks and pos and types.
+  If tok is equal to "-":
+    If after_same:
+      return parse prefix incdec from using toks and pos and types.
   Set type_start to is type word using tok.
   If type_start:
     return parse decl from using toks and pos and types.

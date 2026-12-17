@@ -5,6 +5,8 @@ use tokens.
 use lexer.
 
 Export parse expr text.
+Export make binary node.
+Export make ref node.
 Export node type.
 
 To rt name:

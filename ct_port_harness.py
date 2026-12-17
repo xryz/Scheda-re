@@ -207,6 +207,14 @@ STMT_CASES = [
     "if (a < 0) { return 0; } else { return 1; }",
     "if (a) { if (b) { return 1; } } return 0;",
     "while (a > 0) { a = a - 1; } return a;",
+    "int x = 1; x++; return x;",
+    "int x = 1; ++x; return x;",
+    "int x = 5; x--; return x;",
+    "int x = 5; --x; return x;",
+    "int x = 2; x += 3; return x;",
+    "int x = 2; x <<= 3; return x;",
+    "int x = 7; x ^= 2; x |= 1; return x;",
+    "int x = 9; x /= 2; x %= 4; return x;",
 ]
 
 

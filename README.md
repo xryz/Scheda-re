@@ -198,3 +198,11 @@ python3 ct_port_harness.py ct_port/syntax.ct
   same-named function is a name conflict in the compiler — one module per helper.
 - Not ported yet: `for`/`switch`/`do`, `++`/`--`, compound assignment, arrays/structs, calls as
   statements (those raise in `.ct`).
+
+## `.ct` port: `++`/`--` and compound assignment (2026-12-17)
+
+- `ct_port/stmts.ct` extended: prefix `++x`/`--x`, postfix `x++`/`x--`, compound assignment
+  `x op= e` (`<<= >>= += -= *= /= %= &= |= ^=`), all lowered through `incdec node` / `compound node`
+  to the same `(assign store …)` S-expressions as the Python lowering. `check_stmts`: **18/18
+  snippets equal**.
+- Still not ported: `for`/`switch`/`do`, arrays/structs, call statements.
