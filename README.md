@@ -59,7 +59,7 @@ a diagnostic), designated initialisers, struct params/returns. `REAssign` gained
 declares only on the first store. Differential results: 11 examples, 0 mismatches on both
 harnesses (60/60 add/div/mod/bits/logic/compound, 19/19 ifelse, 15/15 cast/wrapu, 18-19 fact/forloop
 with one timeout-skip; div/mod by zero: C SIGFPE, Zig panic — both abort, counted equal).
-42 tests green.
+43 tests green.
 
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same

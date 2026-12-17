@@ -67,6 +67,11 @@ class Frontend(unittest.TestCase):
         src = open(os.path.join(EX, "initlist.c")).read()
         self.assertEqual(run_py(src, "sum_pt", 5), 5 + 2 + 1 + 2 + 3)
 
+    def test_designated_initialisers(self):
+        src = open(os.path.join(EX, "initdesig.c")).read()
+        self.assertEqual(run_py(src, "f", 2), 4 + 2 * 2)
+        self.assertEqual(run_py(src, "f", -3), 4 + 2 * -3)
+
     def test_dowhile_runs_once(self):
         src = open(os.path.join(EX, "dowhile.c")).read()
         self.assertEqual(run_py(src, "countdown", 3), 3)
@@ -106,7 +111,8 @@ class Frontend(unittest.TestCase):
     def test_differential_new_examples(self):
         for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
                   "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
-                  "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c"]:
+                  "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c",
+                  "initdesig.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

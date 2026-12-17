@@ -515,13 +515,30 @@ def _declaration(p: P):
 def _init_list(p: P, sp, ty: Type, name: str):
     """C braced initialiser lowered to zero-init + per-field / per-index stores.
 
-    Positional only; a designated initialiser or a short list is refused/zero-filled
-    exactly as C specifies (missing elements are zero).
+    Supports positional entries and designated ones (`.field = v`, `[i] = v`), mixed as in
+    C; a short list zero-fills the rest (C's rule), and a later store overrides an earlier
+    one. Nested brace lists are refused.
     """
     p.take("{")
     items = []
     while p.peek() != "}":
-        items.append(p.expr())
+        if p.peek() == ".":
+            p.take(".")
+            field = p.take()
+            p.take("=")
+            items.append(("field", field, p.expr()))
+        elif p.peek() == "[":
+            p.take("[")
+            idx_tok = p.take()
+            if not idx_tok.isdigit():
+                raise ParseError("array designator must be an integer literal")
+            p.take("]")
+            p.take("=")
+            items.append(("index", int(idx_tok), p.expr()))
+        else:
+            if p.peek() == "{":
+                raise ParseError("nested brace initialiser is not lifted")
+            items.append(("pos", None, p.expr()))
         if p.peek() == ",":
             p.take(",")
             continue
@@ -536,19 +553,38 @@ def _init_list(p: P, sp, ty: Type, name: str):
     if "[" in rt:
         elem = rt.split("[", 1)[0]
         n = int(rt.split("[", 1)[1].rstrip("]"))
-        if len(items) > n:
-            raise ParseError("too many initialisers for array")
         ety = _KNOWN_TYPES.get(elem, _INT32)
-        for i, item in enumerate(items):
+        pos = 0
+        for kind, key, item in items:
+            if kind == "pos":
+                idx = pos
+                pos += 1
+            elif kind == "index":
+                idx = key
+            else:
+                raise ParseError("field designator on an array initialiser")
+            if idx >= n:
+                raise ParseError("array initialiser out of bounds")
             out.append(REIndexAssign(
                 span=sp, node_id="", collection=ref,
-                index=IRInteger(span=sp, node_id="", value=i, resolved_type="int32"),
+                index=IRInteger(span=sp, node_id="", value=idx, resolved_type="int32"),
                 value=item, type=ety))
     elif rt.startswith("struct "):
         fields = p.structs.get(rt.split(" ", 1)[1], [])
-        if len(items) > len(fields):
-            raise ParseError("too many initialisers for struct")
-        for (fname, ftype), item in zip(fields, items):
+        names = [f for f, _ in fields]
+        pos = 0
+        for kind, key, item in items:
+            if kind == "pos":
+                if pos >= len(fields):
+                    raise ParseError("too many initialisers for struct")
+                fname, ftype = fields[pos]
+                pos += 1
+            elif kind == "field":
+                if key not in names:
+                    raise ParseError(f"unknown field {key!r} in initialiser")
+                fname, ftype = fields[names.index(key)]
+            else:
+                raise ParseError("index designator on a struct initialiser")
             out.append(REFieldAssign(span=sp, node_id="", collection=ref,
                                      field=fname, value=item, type=ftype))
     else:
