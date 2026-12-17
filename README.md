@@ -50,11 +50,13 @@ chosen from a body scan and mutated parameters copied to locals. Front-end now p
 `(T)x`, compound assignments (`+= ^= <<= …`), `++`/`--` (statement position), `for`
 (lowered to init + while with the step appended), `switch` (lowered to an if/else chain:
 variable or literal discriminant, `break`/`return`-terminated cases, fallthrough refused) and
-`break;` (`REBreak`). `REAssign` gained `declared` so a C emitter
+`break;` (`REBreak`), `struct` definitions with scalar fields — field read (`IRPropertyAccess`),
+field store (`REFieldAssign`), zero-initialised locals (`REZero`), definitions emitted by all
+three backends. Not lifted yet: pointers/arrays, struct initialisers, struct params/returns. `REAssign` gained `declared` so a C emitter
 declares only on the first store. Differential results: 11 examples, 0 mismatches on both
 harnesses (60/60 add/div/mod/bits/logic/compound, 19/19 ifelse, 15/15 cast/wrapu, 18-19 fact/forloop
 with one timeout-skip; div/mod by zero: C SIGFPE, Zig panic — both abort, counted equal).
-35 tests green.
+36 tests green.
 
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same

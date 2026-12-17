@@ -10,8 +10,8 @@ a construct the front-end could not lift must become a diagnostic, not a cast.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFunction, REReference, RERaw, REUnary,
-    REWhile,
+    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REReference,
+    RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -25,6 +25,8 @@ _CTYPE = {
 
 
 def ctype(resolved: str) -> str:
+    if resolved.startswith("struct "):
+        return resolved
     if resolved in _CTYPE:
         return _CTYPE[resolved]
     raise UnsafeConstruct(f"no C type for IR type {resolved!r}")
@@ -52,6 +54,10 @@ class _Emitter:
             return f"({e.operator}{self.expr(e.operand)})"
         if isinstance(e, RECast):
             return f"(({ctype(e.resolved_type)})({self.expr(e.operand)}))"
+        if isinstance(e, IRPropertyAccess):
+            return f"(({self.expr(e.collection)}).{e.property_name})"
+        if isinstance(e, REZero):
+            return "{0}"
         if isinstance(e, (IRBinary, REBinary)):
             return f"({self.expr(e.left)} {e.operator} {self.expr(e.right)})"
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -84,15 +90,27 @@ class _Emitter:
                 out.append(f"{pad}}}")
             elif isinstance(s, REBreak):
                 out.append(f"{pad}break;")
+            elif isinstance(s, REFieldAssign):
+                out.append(f"{pad}{self.expr(s.collection)}.{s.field} = {self.expr(s.value)};")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
+        return out
+
+    def struct_defs(self) -> list[str]:
+        out: list[str] = []
+        for sname, fields in getattr(self.fn, "structs", ()):
+            out.append(f"struct {sname} {{")
+            for f, t in fields:
+                out.append(f"    {ctype(t)} {f};")
+            out.append("};")
+            out.append("")
         return out
 
     def emit(self) -> str:
         params = ", ".join(f"{ctype(p.type_name)} {p.name}" for p in self.fn.parameters)
         head = f"{ctype(self.return_type)} {self.fn.symbol_name}({params}) {{"
         body = self.block(self.fn.body, 1)
-        return "\n".join(["#include <stdint.h>", "", head] + body + ["}", ""])
+        return "\n".join(["#include <stdint.h>", ""] + self.struct_defs() + [head] + body + ["}", ""])
 
 
 def emit(fn: IRFunction) -> str:

@@ -19,8 +19,8 @@ parameters the body assigns.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFunction, REReference, RERaw, REUnary,
-    REWhile,
+    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REReference,
+    RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -33,6 +33,8 @@ def zty(resolved: str) -> str:
         return "i32"
     if resolved == "void":
         return "void"
+    if resolved.startswith("struct "):
+        return resolved.split(" ", 1)[1]
     t = type_from_resolved(resolved)
     if t is None:
         raise UnsafeConstruct(f"no Zig type for IR type {resolved!r}")
@@ -67,6 +69,9 @@ class _ZigEmitter:
             if isinstance(s, REAssign):
                 if not s.declared:
                     self.assigned.add(s.name)
+            elif isinstance(s, REFieldAssign):
+                if isinstance(s.collection, REReference):
+                    self.assigned.add(s.collection.name)
             elif isinstance(s, IRIf):
                 self._scan(s.then_body)
                 self._scan(s.otherwise_body)
@@ -114,6 +119,10 @@ class _ZigEmitter:
             return self._unary(e)
         if isinstance(e, RECast):
             return self._cast(e)
+        if isinstance(e, IRPropertyAccess):
+            return f"{self.expr(e.collection)}.{e.property_name}"
+        if isinstance(e, REZero):
+            return f"std.mem.zeroes({zty(e.resolved_type)})"
         if isinstance(e, (IRBinary, REBinary)):
             return self._binary(e)
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -220,8 +229,22 @@ class _ZigEmitter:
                 out.append(f"{pad}}}")
             elif isinstance(s, REBreak):
                 out.append(f"{pad}break;")
+            elif isinstance(s, REFieldAssign):
+                ty = zty(s.type.resolved_type) if s.type is not None else "i32"
+                out.append(f"{pad}{self.expr(s.collection)}.{s.field} = "
+                           f"{self.store(s.value, ty)};")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
+        return out
+
+    def struct_defs(self) -> list[str]:
+        out: list[str] = []
+        for sname, fields in getattr(self.fn, "structs", ()):
+            out.append(f"const {sname} = extern struct {{")
+            for f, t in fields:
+                out.append(f"    {f}: {zty(t)},")
+            out.append("};")
+            out.append("")
         return out
 
     def emit(self) -> str:
@@ -229,7 +252,7 @@ class _ZigEmitter:
         for p in self.fn.parameters:
             name = f"arg_{p.name}" if p.name in self.copy_params else p.name
             params.append(f"{name}: {zty(p.type_name)}")
-        lines = [f"fn {self.fn.symbol_name}({', '.join(params)}) {zty(self.return_type)} {{"]
+        lines = self.struct_defs() + [f"fn {self.fn.symbol_name}({', '.join(params)}) {zty(self.return_type)} {{"]
         for p in self.fn.parameters:
             if p.name in self.copy_params:
                 lines.append(f"    var {p.name}: {zty(p.type_name)} = arg_{p.name};")

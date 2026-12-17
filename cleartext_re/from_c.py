@@ -17,9 +17,10 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .ir import (
-    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REReference, RERaw,
-    REFunction, REUnary, REWhile, Type, UNKNOWN_SPAN, assign_node_ids,
-    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRReturn,
+    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign,
+    REReference, RERaw, REFunction, REUnary, REWhile, REZero, Type, UNKNOWN_SPAN,
+    assign_node_ids,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRPropertyAccess, IRReturn,
     SourceSpan,
 )
 
@@ -38,7 +39,7 @@ _TOKEN = re.compile(r"""
     (?P<ws>\s+)
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d+|\d+)
   | (?P<ident>[A-Za-z_][A-Za-z_0-9]*)
-  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;:(){}\[\]])
+  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;:(){}\[\].])
 """, re.X)
 
 
@@ -93,6 +94,8 @@ def promote(a: Type, b: Type) -> Type:
 
 
 def _zero(ty: Type, span: SourceSpan):
+    if ty.name.startswith("struct "):
+        return REZero(span=span, node_id="", resolved_type=ty.resolved_type)
     if ty.name == "bool":
         return IRBoolean(span=span, node_id="", value=False, resolved_type="boolean")
     if ty.is_float:
@@ -117,6 +120,7 @@ class P:
         self.t = [tok.text for tok in toks]
         self.i = 0
         self.types: dict[str, Type] = {}
+        self.structs: dict[str, list[tuple[str, Type]]] = {}
         self._line_starts = [0]
         for idx, ch in enumerate(src):
             if ch == "\n":
@@ -147,9 +151,15 @@ class P:
         return self.peek() in ("void", "bool", "_Bool", "char", "short", "int", "long",
                                "unsigned", "signed", "float", "double", "size_t",
                                "int8_t", "uint8_t", "int16_t", "uint16_t", "int32_t",
-                               "uint32_t", "int64_t", "uint64_t")
+                               "uint32_t", "int64_t", "uint64_t", "struct")
 
     def parse_type(self) -> Type:
+        if self.peek() == "struct":
+            self.take()
+            name = self.take()
+            if name not in self.structs:
+                raise ParseError(f"unknown struct {name!r}")
+            return Type(f"struct {name}", 0)
         parts = []
         while self.peek() in ("unsigned", "signed", "char", "short", "int", "long",
                               "float", "double", "void", "bool", "_Bool", "size_t",
@@ -219,6 +229,25 @@ class P:
         return self.primary()
 
     def primary(self):
+        return self.postfix(self.primary_base())
+
+    def postfix(self, base):
+        while self.peek() == ".":
+            self.take(".")
+            fsp = self.span()
+            field = self.take()
+            rt = getattr(base, "resolved_type", "")
+            if not rt.startswith("struct "):
+                raise ParseError(f"field access .{field} on non-struct type {rt!r}")
+            fields = dict(self.structs.get(rt.split(" ", 1)[1], []))
+            if field not in fields:
+                raise ParseError(f"unknown field {field!r} on {rt}")
+            base = IRPropertyAccess(span=fsp, node_id="", collection=base,
+                                    property_name=field,
+                                    resolved_type=fields[field].resolved_type)
+        return base
+
+    def primary_base(self):
         sp = self.span()
         tok = self.take()
         if tok == "(":
@@ -257,6 +286,19 @@ class P:
 
 def parse_function(src: str) -> REFunction:
     p = P(src, tokenize(src))
+    while p.peek() == "struct" and p.peek(2) == "{":
+        p.take()
+        sname = p.take()
+        p.take("{")
+        fields: list[tuple[str, Type]] = []
+        while p.peek() != "}":
+            fty = p.parse_type()
+            fname = p.take()
+            p.take(";")
+            fields.append((fname, fty))
+        p.take("}")
+        p.take(";")
+        p.structs[sname] = fields
     sp = p.span()
     ret = p.parse_type()
     name = p.take()
@@ -292,6 +334,8 @@ def parse_function(src: str) -> REFunction:
         parameters=params,
         body=body,
         return_type=ret.resolved_type,
+        structs=tuple((sn, tuple((fn_, ft.resolved_type) for fn_, ft in fl))
+                      for sn, fl in p.structs.items()),
     )
     return assign_node_ids(fn)
 
@@ -430,6 +474,25 @@ def simple_statement(p: P, semi: bool = True):
         raise ParseError(f"unsupported statement starting at {tok!r}")
     name = tok
     n1, n2, n3 = p.peek(1), p.peek(2), p.peek(3)
+    # struct field store: s.f = expr;
+    if n1 == ".":
+        p.take()
+        p.take(".")
+        field = p.take()
+        p.take("=")
+        rhs = p.expr()
+        if semi:
+            p.take(";")
+        ty = p.types.get(name)
+        ftype = None
+        if ty is not None and ty.name.startswith("struct "):
+            ftype = dict(p.structs.get(ty.name.split(" ", 1)[1], [])).get(field)
+        if ftype is None:
+            raise ParseError(f"field store on non-struct or unknown field: {name}.{field}")
+        ref = REReference(span=sp, node_id="", name=name,
+                          resolved_type=ty.resolved_type if ty else "unknown")
+        return REFieldAssign(span=sp, node_id="", collection=ref, field=field,
+                             value=rhs, type=ftype)
     # postfix x++ / x--
     if n1 in ("+", "-") and n2 == n1:
         p.take()

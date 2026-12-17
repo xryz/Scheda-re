@@ -43,6 +43,7 @@ from cleartext.ir import (  # noqa: E402  (path bootstrap happens in ._core)
     IRIf,
     IRInteger,
     IRParameter,
+    IRPropertyAccess,
     IRReference,
     IRReturn,
 )
@@ -82,8 +83,6 @@ class Type:
     def resolved_type(self) -> str:
         if self.name == "bool":
             return "boolean"
-        if self.bits == 0:
-            return "void"
         return self.name
 
 
@@ -117,6 +116,7 @@ class REFunction(IRFunction):
     """
 
     return_type: str = "unknown"
+    structs: tuple = ()      # ((name, ((field, resolved_type), ...)), ...)
 
 
 @dataclass(frozen=True)
@@ -142,6 +142,23 @@ class REWhile(IRNode):
 @dataclass(frozen=True)
 class REBreak(IRNode):
     """C `break;` inside a while loop or a switch case (no value, no label)."""
+
+
+@dataclass(frozen=True)
+class REFieldAssign(IRNode):
+    """C `s.f = value;` — a store into a struct field of a local struct value."""
+
+    collection: "REExpression"
+    field: str
+    value: "REExpression"
+    type: Type | None = None
+
+
+@dataclass(frozen=True)
+class REZero(IRNode):
+    """The zero value of a type (C `struct P p;` — no explicit initialiser in the source)."""
+
+    resolved_type: str
 
 
 @dataclass(frozen=True)
@@ -209,6 +226,7 @@ REStatement = (
     | IRIf
     | REWhile
     | REBreak
+    | REFieldAssign
     | IRFunction
 )
 REExpression = (
@@ -223,6 +241,7 @@ REExpression = (
     | RECast
     | RECall
     | RERaw
+    | REZero
 )
 
 
@@ -320,6 +339,11 @@ def serialize_function(fn: IRFunction) -> dict:
     payload["function_id"] = fn.function_id
     if isinstance(fn, REFunction):
         payload["return_type"] = fn.return_type
+    if getattr(fn, "structs", ()):
+        payload["structs"] = [
+            {"name": sn, "fields": [{"name": f, "type": t} for f, t in fl]}
+            for sn, fl in fn.structs
+        ]
     payload["parameters"] = [
         {
             **_base(p, "parameter"),
@@ -359,6 +383,14 @@ def _serialize_statement(node) -> dict:
         return payload
     if isinstance(node, REBreak):
         return _base(node, "re_break")
+    if isinstance(node, REFieldAssign):
+        payload = _base(node, "re_field_assign")
+        payload["collection"] = _serialize_expression(node.collection)
+        payload["field"] = node.field
+        payload["expression"] = _serialize_expression(node.value)
+        if node.type is not None:
+            payload["type"] = node.type.resolved_type
+        return payload
     if isinstance(node, IRFunction):
         return serialize_function(node)
     raise AssertionError(f"Unhandled IR statement: {node!r}")
@@ -404,14 +436,17 @@ def _serialize_expression(node) -> dict:
     if isinstance(node, RERaw):
         return {**_base(node, "raw"), "why": node.why, "text": node.text,
                 "resolved_type": node.resolved_type}
+    if isinstance(node, REZero):
+        return {**_base(node, "re_zero"), "resolved_type": node.resolved_type}
     raise AssertionError(f"Unhandled IR expression: {node!r}")
 
 
 __all__ = [
     "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
-    "REReference", "REFunction", "REBreak", "REStatement", "REExpression", "REUnary", "REWhile", "Type",
+    "REReference", "REFunction", "REBreak", "REFieldAssign", "REZero", "REStatement",
+    "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",
     "type_from_resolved",
     "IRBinary", "IRBoolean", "IRFloat", "IRFunction", "IRIf", "IRInteger",
-    "IRNode", "IRParameter", "IRReference", "IRReturn", "SourceSpan",
+    "IRNode", "IRParameter", "IRPropertyAccess", "IRReference", "IRReturn", "SourceSpan",
 ]

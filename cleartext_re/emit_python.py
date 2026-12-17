@@ -16,8 +16,8 @@ C semantics the core's Python mapping would otherwise silently change, handled e
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFunction, REReference, RERaw, REUnary,
-    REWhile,
+    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REReference,
+    RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
     Type, UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -46,6 +46,14 @@ def _wrap(expr: str, ty: Type | None) -> str:
 
 def _ty(node) -> Type | None:
     return type_from_resolved(getattr(node, "resolved_type", ""))
+
+
+def _py_default(t: str) -> str:
+    if t == "boolean":
+        return "False"
+    if t.startswith("float"):
+        return "0.0"
+    return "0"
 
 
 class _Emitter:
@@ -83,6 +91,12 @@ class _Emitter:
             raise UnsafeConstruct(f"unknown unary operator {e.operator!r}")
         if isinstance(e, RECast):
             return self._cast(e)
+        if isinstance(e, IRPropertyAccess):
+            return f"{self.expr(e.collection)}.{e.property_name}"
+        if isinstance(e, REZero):
+            if e.resolved_type.startswith("struct "):
+                return f"{e.resolved_type.split(' ', 1)[1]}()"
+            raise UnsafeConstruct(f"no Python zero for {e.resolved_type!r}")
         if isinstance(e, (IRBinary, REBinary)):
             return self._binary(e)
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -170,14 +184,34 @@ class _Emitter:
                 out += self.block(s.body, ind + 1) or [f"{pad}    pass"]
             elif isinstance(s, REBreak):
                 out.append(f"{pad}break")
+            elif isinstance(s, REFieldAssign):
+                out.append(f"{pad}{self.expr(s.collection)}.{s.field} = "
+                           f"{self._store(s.value, s.type)}")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
+        return out
+
+    def struct_defs(self) -> list[str]:
+        out: list[str] = []
+        for sname, fields in getattr(self.fn, "structs", ()):
+            names = ", ".join(f for f, _ in fields)
+            slots = ", ".join(repr(f) for f, _ in fields)
+            defaults = ", ".join(f"{f}={_py_default(t)}" for f, t in fields)
+            out.append(f"class {sname}:")
+            out.append(f"    __slots__ = ({slots},)")
+            out.append(f"    def __init__(self{', ' + defaults if fields else ''}):")
+            if fields:
+                for f, _ in fields:
+                    out.append(f"        self.{f} = {f}")
+            else:
+                out.append("        pass")
+            out.append("")
         return out
 
     def emit(self) -> str:
         args = ", ".join(p.name for p in self.fn.parameters)
         body = self.block(self.fn.body, 1) or ["    pass"]
-        lines = [f"def {self.fn.symbol_name}({args}):"] + body
+        lines = self.struct_defs() + [f"def {self.fn.symbol_name}({args}):"] + body
         header: list[str] = []
         for name in self.helpers:
             header.append(_HELPERS[name])
