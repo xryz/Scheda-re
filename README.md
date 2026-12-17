@@ -237,6 +237,19 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `types` map — `check_stmts` **29/29 equal**.
 - Still not ported: pointers, arrays, structs, ternary.
 
+## `.ct` port: pointers (2026-12-17)
+
+- `ct_port/expr.ct`: `&x` (`REAddressOf`, operand must be a ref), `*p` (`REDeref`, operand must be
+  a pointer), pointer comparison rules in `make binary node` (same pointer type or literal `0`
+  only; non-comparison ops refused), unary operators on pointers refused; `is pointer type`,
+  `node kind`, `ends with text` helpers; `check_expr` **40/40 equal**.
+- `ct_port/stmts.ct`: `*p = expr;` (`REPointerAssign`, pointer-to-pointer refused), pointer
+  declaration zero (`(T* zero)`), pointer types in `types` map — `check_stmts` **33/33 equal**;
+  `check_func` **25/31 equal, 6 unported** (arrays, structs).
+- Also this session: **Enhanced-CT** created (Forgejo `forgejo_admin/enhanced-ct`, `a188a372`) —
+  readable dialect translated by `.ct`-written `enhanced/translate.ct`: `#` comments, `;`
+  terminators, `(...)` expression grouping hoisted to `Set __pN to …`; `verify.py` 4/4 cases.
+
 
 ## `.ct` port: ternary + shared take token (2026-12-17)
 
