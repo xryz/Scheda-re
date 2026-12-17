@@ -16,7 +16,8 @@ C semantics the core's Python mapping would otherwise silently change, handled e
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
+    RECall, RECast, REAssign, REBinary, REBreak, REFunction, REReference, RERaw, REUnary,
+    REWhile,
     Type, UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -167,6 +168,8 @@ class _Emitter:
             elif isinstance(s, REWhile):
                 out.append(f"{pad}while {self.expr(s.condition)}:")
                 out += self.block(s.body, ind + 1) or [f"{pad}    pass"]
+            elif isinstance(s, REBreak):
+                out.append(f"{pad}break")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
         return out

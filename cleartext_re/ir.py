@@ -140,6 +140,11 @@ class REWhile(IRNode):
 
 
 @dataclass(frozen=True)
+class REBreak(IRNode):
+    """C `break;` inside a while loop or a switch case (no value, no label)."""
+
+
+@dataclass(frozen=True)
 class REBinary(IRNode):
     """C operator the core `IRBinary` does not enumerate or defines differently."""
 
@@ -203,6 +208,7 @@ REStatement = (
     | IRReturn
     | IRIf
     | REWhile
+    | REBreak
     | IRFunction
 )
 REExpression = (
@@ -351,6 +357,8 @@ def _serialize_statement(node) -> dict:
         payload["condition"] = _serialize_expression(node.condition)
         payload["body"] = [_serialize_statement(s) for s in node.body]
         return payload
+    if isinstance(node, REBreak):
+        return _base(node, "re_break")
     if isinstance(node, IRFunction):
         return serialize_function(node)
     raise AssertionError(f"Unhandled IR statement: {node!r}")
@@ -401,7 +409,7 @@ def _serialize_expression(node) -> dict:
 
 __all__ = [
     "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
-    "REReference", "REFunction", "REStatement", "REExpression", "REUnary", "REWhile", "Type",
+    "REReference", "REFunction", "REBreak", "REStatement", "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",
     "type_from_resolved",
     "IRBinary", "IRBoolean", "IRFloat", "IRFunction", "IRIf", "IRInteger",

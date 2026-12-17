@@ -45,9 +45,27 @@ class Frontend(unittest.TestCase):
         src = "int f(int a) { a++; ++a; a--; return a; }"
         self.assertEqual(run_py(src, "f", 5), 6)
 
+    def test_switch_and_break(self):
+        sw = open(os.path.join(EX, "switch.c")).read()
+        self.assertEqual(run_py(sw, "kind", 0), 10)
+        self.assertEqual(run_py(sw, "kind", 1), 20)
+        self.assertEqual(run_py(sw, "kind", 9), 30)
+        pick = open(os.path.join(EX, "switchbreak.c")).read()
+        self.assertEqual(run_py(pick, "pick", 2), 20)
+        self.assertEqual(run_py(pick, "pick", 7), 30)
+        brk = open(os.path.join(EX, "break.c")).read()
+        self.assertEqual(run_py(brk, "first_over", 7), 7)
+        self.assertEqual(run_py(brk, "first_over", 500), 100)
+
+    def test_switch_fallthrough_refused(self):
+        from cleartext_re.from_c import ParseError
+        with self.assertRaises(ParseError):
+            parse_function("int f(int x){ switch(x){ case 1: case 2: return 1; } return 0; }")
+
     @unittest.skipUnless(shutil.which("gcc"), "gcc not available")
     def test_differential_new_examples(self):
-        for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c"]:
+        for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
+                  "switch.c", "switchbreak.c", "break.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

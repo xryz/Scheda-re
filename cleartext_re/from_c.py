@@ -17,8 +17,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .ir import (
-    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REReference, RERaw, REFunction,
-    REUnary, REWhile, Type, UNKNOWN_SPAN, assign_node_ids,
+    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REReference, RERaw,
+    REFunction, REUnary, REWhile, Type, UNKNOWN_SPAN, assign_node_ids,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRReturn,
     SourceSpan,
 )
@@ -38,7 +38,7 @@ _TOKEN = re.compile(r"""
     (?P<ws>\s+)
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d+|\d+)
   | (?P<ident>[A-Za-z_][A-Za-z_0-9]*)
-  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;(){}\[\]])
+  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;:(){}\[\]])
 """, re.X)
 
 
@@ -334,6 +334,12 @@ def statement(p: P):
         cond = p.expr()
         p.take(")")
         return REWhile(span=sp, node_id="", condition=cond, body=block_or_stmt(p))
+    if tok == "break":
+        p.take()
+        p.take(";")
+        return REBreak(span=sp, node_id="")
+    if tok == "switch":
+        return _switch(p, sp)
     if tok == "for":
         p.take()
         p.take("(")
@@ -454,6 +460,72 @@ def simple_statement(p: P, semi: bool = True):
         return REAssign(span=sp, node_id="", name=name, value=rhs,
                         type=p.types.get(name))
     raise ParseError(f"unsupported statement starting at {tok!r}")
+
+
+def _switch(p: P, sp):
+    """C switch lowered to an if/else chain over the discriminant.
+
+    Accepted: a variable or literal discriminant (C evaluates it once; repeating the
+    comparison is only equivalent then), and case bodies that terminate with `break;`
+    or `return`. Fallthrough (empty case, or a body that can flow into the next label)
+    is refused rather than approximated.
+    """
+    p.take("switch")
+    p.take("(")
+    disc = p.expr()
+    p.take(")")
+    if not isinstance(disc, (REReference, IRInteger)):
+        raise ParseError("switch discriminant must be a variable or literal")
+    p.take("{")
+    cases = []
+    while p.peek() and p.peek() != "}":
+        if p.peek() == "case":
+            p.take()
+            val = p.expr()
+            p.take(":")
+            body = _case_body(p)
+            cases.append((val, body))
+        elif p.peek() == "default":
+            p.take()
+            p.take(":")
+            body = _case_body(p)
+            cases.append((None, body))
+        else:
+            raise ParseError(f"expected case/default in switch, got {p.peek()!r}")
+    p.take("}")
+    if not cases:
+        raise ParseError("empty switch is not lifted")
+    chain: list = []
+    for val, body in reversed(cases):
+        if val is None:
+            chain = body
+            continue
+        cond = p.make_binary("==", disc, val, sp)
+        chain = [IRIf(span=sp, node_id="", condition=cond, then_body=body,
+                      otherwise_body=chain)]
+    always = IRInteger(span=sp, node_id="", value=1, resolved_type="int32")
+    return IRIf(span=sp, node_id="", condition=always, then_body=chain,
+                otherwise_body=[])
+
+
+def _case_body(p: P):
+    body = []
+    saw_break = False
+    while p.peek() and p.peek() not in ("case", "default", "}"):
+        if p.peek() == "break":
+            p.take()
+            p.take(";")
+            saw_break = True
+            if p.peek() not in ("case", "default", "}"):
+                raise ParseError("statement after break in switch case")
+            break
+        body.append(statement(p))
+    if not body and not saw_break:
+        raise ParseError("empty switch case falls through; not lifted")
+    if (not saw_break and body and not isinstance(body[-1], IRReturn)
+            and p.peek() in ("case", "default")):
+        raise ParseError("switch fallthrough is not lifted")
+    return body
 
 
 def block_or_stmt(p: P) -> list:
