@@ -77,6 +77,73 @@ To hoist text:
   Set line to text together using d and ".".
   return {"pre": line, "text": tmpname}.
 
+To node end from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect depth as number.
+  Set tok to item at using toks and pos.
+  Set nd to depth.
+  If tok is equal to "(":
+    Set nd to depth plus 1.
+  If tok is equal to ")":
+    Set nd to depth minus 1.
+  Set after to pos plus 1.
+  Set zfin to nd is equal to 0.
+  If zfin:
+    return after.
+  return node end from using toks and after and nd.
+
+To ptr bin bad:
+  expect toks as iterable[string].
+  expect lpos0 as number.
+  expect op as string.
+  Set is_cmp to false.
+  If op is equal to "==":
+    Set is_cmp to true.
+  If op is equal to "!=":
+    Set is_cmp to true.
+  If negate using is_cmp:
+    return false.
+  Set n1 to lpos0 plus 1.
+  Set ltype to item at using toks and n1.
+  Set ltn to length of using ltype.
+  Set ltn1 to ltn minus 1.
+  Set llast to slice of using ltype and ltn1 and ltn.
+  Set lp_is to llast is equal to "*".
+  If negate using lp_is:
+    return false.
+  Set rpos to node end from using toks and lpos0 and 0.
+  Set rn1 to rpos plus 1.
+  Set rtype to item at using toks and rn1.
+  Set rtn to length of using rtype.
+  Set rtn1 to rtn minus 1.
+  Set rlast to slice of using rtype and rtn1 and rtn.
+  Set rp_is to rlast is equal to "*".
+  If negate using rp_is:
+    return false.
+  Set lk_pos to lpos0 plus 2.
+  Set lk to item at using toks and lk_pos.
+  Set la_pos to lpos0 plus 3.
+  Set la to item at using toks and la_pos.
+  Set rz_pos to rpos plus 2.
+  Set rk to item at using toks and rz_pos.
+  Set ra_pos to rpos plus 3.
+  Set ra to item at using toks and ra_pos.
+  Set lzero to false.
+  If lk is equal to "zero":
+    Set lzero to true.
+  If lk is equal to "int":
+    If la is equal to "0":
+      Set lzero to true.
+  Set rzero to false.
+  If rk is equal to "zero":
+    Set rzero to true.
+  If rk is equal to "int":
+    If ra is equal to "0":
+      Set rzero to true.
+  Set any_zero to disjunction using lzero and rzero.
+  return negate using any_zero.
+
 To maybe wrap uint:
   expect typ as string.
   expect tmp as string.
@@ -217,6 +284,10 @@ To emit node from:
     return {"pre": "", "text": atom, "next": lnxt, "level": 99}.
   Set is_bin to kind is equal to "bin".
   If is_bin:
+    Set lpos_g to pos plus 4.
+    Set ptr_bad to ptr bin bad using toks and lpos_g and atom.
+    If ptr_bad:
+      Set dead to halt using "pointer address comparison has no ClearText form".
     Set rev_fn to "".
     If atom is equal to "!=":
       Set rev_fn to "differs".
@@ -377,7 +448,7 @@ To emit node from:
     Set zn1 to zn minus 1.
     Set zlast to slice of using zrt and zn1 and zn.
     If zlast is equal to "*":
-      Set dead to halt using "pointer zero has no ClearText form".
+      return {"pre": "", "text": "0", "next": znext, "level": 99}.
     Set zarr to text contains using zrt and "[".
     If zarr:
       Set br to find text using zrt and "[".
@@ -723,6 +794,10 @@ To emit node from:
       Set dead to halt using "unary operator has no ClearText form".
     Set after_u to ores["next"] plus 1.
     return {"pre": pre1, "text": result_text, "next": after_u, "level": 99}.
+  Set is_addr to kind is equal to "addr".
+  If is_addr:
+    Set a_next to pos plus 9.
+    return {"pre": "", "text": "1", "next": a_next, "level": 99}.
   Set is_tern to kind is equal to "ternary".
   If is_tern:
     Set cpos to pos plus 3.

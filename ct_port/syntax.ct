@@ -90,6 +90,10 @@ To ct type:
                         If name is equal to "uint64":
                           Set result to "integer".
   Set nlen to length of using name.
+  Set nlen1 to nlen minus 1.
+  Set nlast to slice of using name and nlen1 and nlen.
+  If nlast is equal to "*":
+    Set result to "integer".
   Set h7 to slice of using name and 0 and 7.
   If h7 is equal to "struct ":
     Set result to "object".

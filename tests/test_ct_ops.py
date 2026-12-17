@@ -118,6 +118,19 @@ class CtOps(unittest.TestCase):
         gen2 = load(emit(f2, "ct"), "make_point")
         self.assertEqual(gen2(4), {"x": 4, "y": 8})
 
+    def test_null_pointer_via_ct(self):
+        src = ("int check_null(int a) {\n    int *p = 0;\n    int *q = 0;\n"
+               "    p = 0;\n    q = &a;\n    if (p == 0) { return 1; }\n"
+               "    if (q != 0) { return 2; }\n    return 3;\n}\n")
+        gen = load(emit(parse_function(src), "ct"), "check_null")
+        for a in (0, 5, -3):
+            self.assertEqual(gen(a), 1)
+        from cleartext_re import UnsafeConstruct
+        bad = ("int same_addr(int a, int b) {\n    int x = a;\n    int y = b;\n"
+               "    int *p = &x;\n    int *q = &y;\n    return p == q ? 1 : 0;\n}\n")
+        with self.assertRaises(UnsafeConstruct):
+            emit(parse_function(bad), "ct")
+
     def test_python_boolops(self):
         from cleartext_re import parse_python_function
         src = ("def pick(a: int, b: int) -> int:\n"

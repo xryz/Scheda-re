@@ -505,3 +505,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   returns return the record (single-exit init is `{}`). `ct_port` param parsing now handles
   multi-word types split on the last `~` (struct~Point~p). Verified: point_sum({x:2,y:5}) == 7,
   make_point(4) == {x:4, y:8}; func parity 29/29. 82 tests green.
+
+
+## `.ct` emitter: null-only pointers (2026-12-17)
+
+- Pointer values are modelled as `integer`: null is `0`, `&x` is the non-null sentinel `1`, so
+  `p == 0` / `p != 0` are exact for null checks; pointer-address comparison (`p == q` between
+  non-zero pointers) is refused because the model cannot distinguish addresses; deref/pointer
+  writes remain refused. Pointer-typed parameters validate through `ct_type` as `integer`.
+  Verified: nullptr.c 12/12 vs gcc oracle; new test covers null-check and address-compare refusal.
+  83 tests green.

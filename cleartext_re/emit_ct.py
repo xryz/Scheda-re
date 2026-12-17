@@ -35,7 +35,7 @@ are flattened; every other integer condition is refused because ClearText requir
 from __future__ import annotations
 
 from .ir import (
-    RECall, REAssign, REBinary, RECast, REFieldAssign, REIndex, REIndexAssign, RETernary,
+    REAddressOf, RECall, REAssign, REBinary, RECast, REFieldAssign, REIndex, REIndexAssign, RETernary,
     REReference, RERaw, REFunction, REUnary, REZero,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRPropertyAccess, IRReference, IRReturn,
     IRFunction,
@@ -79,6 +79,8 @@ def ct_type(resolved: str) -> str:
         return "string"
     if resolved.startswith("struct "):
         return "object"
+    if resolved.endswith("*"):
+        return "integer"
     raise UnsafeConstruct(f"ClearText target cannot carry type {resolved!r}")
 
 
@@ -187,6 +189,8 @@ class _CtEmitter:
             return e.name
         if isinstance(e, RERaw):
             raise UnsafeConstruct(e.why)
+        if isinstance(e, REAddressOf):
+            return "1"
         if isinstance(e, RETernary):
             return self._ternary(e)
         if isinstance(e, REUnary):
@@ -259,7 +263,7 @@ class _CtEmitter:
         if isinstance(e, REZero):
             rt = getattr(e, "resolved_type", "")
             if rt.endswith("*"):
-                raise UnsafeConstruct("pointer zero has no ClearText form")
+                return "0"
             if "[" in rt:
                 base, rest = rt.split("[", 1)
                 try:
@@ -301,6 +305,15 @@ class _CtEmitter:
             return f"{ct_name(e.name)} using {args}"
         if isinstance(e, (IRBinary, REBinary)):
             op = e.operator
+            lt = getattr(e.left, "resolved_type", "")
+            rt2 = getattr(e.right, "resolved_type", "")
+            if op in ("==", "!=") and lt.endswith("*") and rt2.endswith("*"):
+                def _is_zero(n):
+                    if isinstance(n, REZero):
+                        return True
+                    return isinstance(n, IRInteger) and n.value == 0
+                if not (_is_zero(e.left) or _is_zero(e.right)):
+                    raise UnsafeConstruct("pointer address comparison has no ClearText form")
             if op in ("&&", "||"):
                 self._reverse = True
                 a = self._bool_simple(e.left)
