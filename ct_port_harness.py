@@ -100,9 +100,11 @@ def check_lexer(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def _sexpr(n):
-    from cleartext_re.ir import (IRBinary, IRFloat, IRInteger, RECall, REBinary,
-                                 REReference, REUnary)
+    from cleartext_re.ir import (IRBinary, IRBoolean, IRFloat, IRInteger, RECall,
+                                 REBinary, REReference, REUnary)
     t = n.resolved_type
+    if isinstance(n, IRBoolean):
+        return f"({t} bool {'true' if n.value else 'false'})"
     if isinstance(n, IRInteger):
         return f"({t} int {n.value})"
     if isinstance(n, IRFloat):
@@ -192,6 +194,68 @@ def check_types(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
             if verbose or failed <= 5:
                 print(f"  MISMATCH types {name}: ct={got!r} py={want!r}")
     return passed, failed, skipped
+
+
+STMT_CASES = [
+    "return a + b;",
+    "return;",
+    "int x = 1 + 2; return x;",
+    "int x; return x;",
+    "double d; return 1;",
+    "int x = 1; x = x + 2; return x;",
+    "if (a < 0) return 0; return a;",
+    "if (a < 0) { return 0; } else { return 1; }",
+    "if (a) { if (b) { return 1; } } return 0;",
+    "while (a > 0) { a = a - 1; } return a;",
+]
+
+
+def _stmt_block_sx(body):
+    if not body:
+        return "(block)"
+    return "(block " + " ".join(_stmt_sx(s) for s in body) + ")"
+
+
+def _stmt_sx(s):
+    from cleartext_re.ir import IRIf, IRReturn, REAssign, REWhile
+    if isinstance(s, IRReturn):
+        return "(return)" if s.expression is None else f"(return {_sexpr(s.expression)})"
+    if isinstance(s, IRIf):
+        return (f"(if {_sexpr(s.condition)} {_stmt_block_sx(s.then_body)} "
+                f"{_stmt_block_sx(s.otherwise_body)})")
+    if isinstance(s, REWhile):
+        return f"(while {_sexpr(s.condition)} {_stmt_block_sx(s.body)})"
+    if isinstance(s, REAssign):
+        ty = s.type.resolved_type if s.type else ""
+        mode = "declared" if s.declared else "store"
+        return f"(assign {mode} {ty} {s.name} {_sexpr(s.value)})"
+    raise TypeError(type(s))
+
+
+def check_stmts(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re.from_c import P, tokenize, stmts as parse_stmts
+    ns = load_ct_module(ct_path)
+    fn = ns["parse_stmts_text"]
+    passed = failed = 0
+    for sn in STMT_CASES:
+        toks = [tok.text for tok in tokenize(sn)]
+        p = P(sn, tokenize(sn))
+        p.types = {}
+        try:
+            want = _stmt_block_sx(parse_stmts(p, until=""))
+        except Exception as exc:  # noqa: BLE001
+            want = f"ERR {type(exc).__name__}"
+        try:
+            got = fn(" ".join(toks), {})
+        except Exception as exc:  # noqa: BLE001
+            got = f"ERR {type(exc).__name__}"
+        if got == want:
+            passed += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH stmt {sn!r}: ct={got!r} py={want!r}")
+    return passed, failed
 
 
 def main() -> int:

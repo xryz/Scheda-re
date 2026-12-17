@@ -1,18 +1,11 @@
 using core.
 using reverse.
 use syntax.
+use tokens.
 use lexer.
 
 Export parse expr text.
 Export node type.
-
-To token text:
-  expect toks as iterable[string].
-  expect pos as number.
-  Set n to length of using toks.
-  If at least using pos and n:
-    return "".
-  return item at using toks and pos.
 
 To rt name:
   expect t as string.

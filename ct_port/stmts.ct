@@ -1,0 +1,259 @@
+using core.
+using reverse.
+use syntax.
+use lexer.
+use expr.
+use types.
+use tokens.
+
+Export parse stmts text.
+
+To block text:
+  expect body as string.
+  If body is equal to "":
+    return "(block)".
+  Set spaced to text together using "(block " and body.
+  return text together using spaced and ")".
+
+To take token:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect want as string.
+  Set tok to token text using toks and pos.
+  Set ok to tok is equal to want.
+  If negate using ok:
+    Set dead to halt using "unexpected token".
+  return pos plus 1.
+
+To is ident token:
+  expect tok as string.
+  If tok is equal to "":
+    return false.
+  Set first to slice of using tok and 0 and 1.
+  Set code to character code using first.
+  Set letter to is letter code using code.
+  If letter:
+    return true.
+  return code is equal to 95.
+
+To zero node:
+  expect ty as string.
+  If ty is equal to "boolean":
+    return "(boolean bool false)".
+  If ty is equal to "float32":
+    return "(float32 float 0.0)".
+  If ty is equal to "float64":
+    return "(float64 float 0.0)".
+  If ty is equal to "int8":
+    return "(int8 int 0)".
+  If ty is equal to "uint8":
+    return "(uint8 int 0)".
+  If ty is equal to "int16":
+    return "(int16 int 0)".
+  If ty is equal to "uint16":
+    return "(uint16 int 0)".
+  If ty is equal to "int32":
+    return "(int32 int 0)".
+  If ty is equal to "uint32":
+    return "(uint32 int 0)".
+  If ty is equal to "int64":
+    return "(int64 int 0)".
+  If ty is equal to "uint64":
+    return "(uint64 int 0)".
+  Set dead to halt using "no zero literal for type".
+  return "".
+
+To assign node:
+  expect mode as string.
+  expect ty as string.
+  expect name as string.
+  expect value as string.
+  Set a to text together using "(assign " and mode.
+  Set b to text together using a and " ".
+  Set c to text together using b and ty.
+  Set d to text together using c and " ".
+  Set e to text together using d and name.
+  Set f to text together using e and " ".
+  Set g to text together using f and value.
+  return text together using g and ")".
+
+To parse return from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set nxt to pos plus 1.
+  Set tok to token text using toks and nxt.
+  If tok is equal to ";":
+    Set after to nxt plus 1.
+    return {"stmt": "(return)", "next": after}.
+  Set e_r to parse binary from using toks and nxt and 0 and types.
+  Set node to e_r["node"].
+  Set semi_pos to e_r["next"].
+  Set semi_next to take token using toks and semi_pos and ";".
+  Set inner to text together using "(return " and node.
+  Set stmt to text together using inner and ")".
+  return {"stmt": stmt, "next": semi_next}.
+
+To parse if from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set open_pos to pos plus 1.
+  Set open_next to take token using toks and open_pos and "(".
+  Set e_r to parse binary from using toks and open_next and 0 and types.
+  Set cond to e_r["node"].
+  Set close_pos to e_r["next"].
+  Set body_start to take token using toks and close_pos and ")".
+  Set body_r to block or stmt from using toks and body_start and types.
+  Set then_text to body_r["stmt"].
+  Set after to body_r["next"].
+  Set else_tok to token text using toks and after.
+  Set else_text to "(block)".
+  Set fin to after.
+  If else_tok is equal to "else":
+    Set else_start to after plus 1.
+    Set else_r to block or stmt from using toks and else_start and types.
+    Set else_text to else_r["stmt"].
+    Set fin to else_r["next"].
+  Set a to text together using "(if " and cond.
+  Set b to text together using a and " ".
+  Set c to text together using b and then_text.
+  Set d to text together using c and " ".
+  Set e to text together using d and else_text.
+  Set stmt to text together using e and ")".
+  return {"stmt": stmt, "next": fin}.
+
+To parse while from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set open_pos to pos plus 1.
+  Set open_next to take token using toks and open_pos and "(".
+  Set e_r to parse binary from using toks and open_next and 0 and types.
+  Set cond to e_r["node"].
+  Set close_pos to e_r["next"].
+  Set body_start to take token using toks and close_pos and ")".
+  Set body_r to block or stmt from using toks and body_start and types.
+  Set body_text to body_r["stmt"].
+  Set after to body_r["next"].
+  Set a to text together using "(while " and cond.
+  Set b to text together using a and " ".
+  Set c to text together using b and body_text.
+  Set stmt to text together using c and ")".
+  return {"stmt": stmt, "next": after}.
+
+To parse decl from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set r to parse type from using toks and pos.
+  Set ty to r["type"].
+  Set name_pos to r["next"].
+  Set name to token text using toks and name_pos.
+  Set after_name to name_pos plus 1.
+  Set marked to map put using types and name and ty.
+  Set tok to token text using toks and after_name.
+  If tok is equal to "[":
+    Set dead to halt using "array declarations not ported".
+  If tok is equal to "=":
+    Set val_start to after_name plus 1.
+    Set e_r to parse binary from using toks and val_start and 0 and types.
+    Set node to e_r["node"].
+    Set semi_pos to e_r["next"].
+    Set semi_next to take token using toks and semi_pos and ";".
+    Set stmt to assign node using "declared" and ty and name and node.
+    return {"stmt": stmt, "next": semi_next}.
+  Set semi_next to take token using toks and after_name and ";".
+  Set zero to zero node using ty.
+  Set stmt to assign node using "declared" and ty and name and zero.
+  return {"stmt": stmt, "next": semi_next}.
+
+To parse assign from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set name to token text using toks and pos.
+  Set eq_pos to pos plus 1.
+  Set val_start to take token using toks and eq_pos and "=".
+  Set e_r to parse binary from using toks and val_start and 0 and types.
+  Set node to e_r["node"].
+  Set semi_pos to e_r["next"].
+  Set semi_next to take token using toks and semi_pos and ";".
+  Set ty to map get using types and name and "".
+  Set stmt to assign node using "store" and ty and name and node.
+  return {"stmt": stmt, "next": semi_next}.
+
+To parse stmt from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "return":
+    return parse return from using toks and pos and types.
+  If tok is equal to "if":
+    return parse if from using toks and pos and types.
+  If tok is equal to "while":
+    return parse while from using toks and pos and types.
+  If tok is equal to "{":
+    Set start to pos plus 1.
+    Set r to parse stmts from using toks and start and types.
+    Set block to block text using r["body"].
+    Set next_pos to r["next"].
+    return {"stmt": block, "next": next_pos}.
+  If tok is equal to "struct":
+    Set dead to halt using "struct declarations not ported".
+  Set type_start to is type word using tok.
+  If type_start:
+    return parse decl from using toks and pos and types.
+  Set ident to is ident token using tok.
+  If negate using ident:
+    Set dead to halt using "unsupported statement".
+  return parse assign from using toks and pos and types.
+
+To parse stmts from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "":
+    return {"body": "", "next": pos}.
+  If tok is equal to "}":
+    Set nxt to pos plus 1.
+    return {"body": "", "next": nxt}.
+  Set r to parse stmt from using toks and pos and types.
+  Set first to r["stmt"].
+  Set after to r["next"].
+  Set rest_r to parse stmts from using toks and after and types.
+  Set rest_body to rest_r["body"].
+  Set body to first.
+  Set rest_empty to rest_body is equal to "".
+  If negate using rest_empty:
+    Set spaced to text together using first and " ".
+    Set body to text together using spaced and rest_body.
+  Set next_pos to rest_r["next"].
+  return {"body": body, "next": next_pos}.
+
+To block or stmt from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "{":
+    Set start to pos plus 1.
+    Set r to parse stmts from using toks and start and types.
+    Set block to block text using r["body"].
+    Set next_pos to r["next"].
+    return {"stmt": block, "next": next_pos}.
+  Set s_r to parse stmt from using toks and pos and types.
+  Set stmt to s_r["stmt"].
+  Set after to s_r["next"].
+  Set wrapped to block text using stmt.
+  return {"stmt": wrapped, "next": after}.
+
+To parse stmts text:
+  expect tokens_text as string.
+  expect types as object.
+  Set toks to split text using tokens_text and " ".
+  Set r to parse stmts from using toks and 0 and types.
+  Set body to r["body"].
+  return block text using body.

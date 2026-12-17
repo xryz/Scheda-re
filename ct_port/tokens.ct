@@ -1,0 +1,12 @@
+using core.
+using reverse.
+
+Export token text.
+
+To token text:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set n to length of using toks.
+  If at least using pos and n:
+    return "".
+  return item at using toks and pos.

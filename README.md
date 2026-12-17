@@ -186,3 +186,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
   files skipped (struct types not ported yet — raises in `.ct`).
 - ClearText scoping fact measured: a variable `Set` inside an `If`/`Otherwise` branch does not
   escape the block in the type checker — initialise before the branch and assign inside it.
+
+## `.ct` port: statement parser (2026-12-17)
+
+- `ct_port/stmts.ct` — statements in ClearText: `return` (with/without value), `if`/`else` with
+  block-or-single-statement bodies, `while`, scalar declarations (`T x;` zero-initialised,
+  `T x = e;`), assignments (`x = e;`), blocks; statements serialised as S-expressions
+  (`(if <cond> (block …) (block …))`, `(assign declared|store <type> <name> <val>)`).
+  `ct_port_harness.py` `check_stmts`: **10/10 snippets equal** to the Python statement parser.
+- Shared helper `ct_port/tokens.ct` (`token text`) because importing two modules that each define a
+  same-named function is a name conflict in the compiler — one module per helper.
+- Not ported yet: `for`/`switch`/`do`, `++`/`--`, compound assignment, arrays/structs, calls as
+  statements (those raise in `.ct`).
