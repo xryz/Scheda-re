@@ -67,11 +67,13 @@ Ghidra-style output (comments, WARNING lines, calling-convention qualifiers, wid
 hands it to the C front-end. `python3 -m cleartext_re.cli from-decompiled examples/ghidra_sample.c
 --emit python`. Two samples (`ghidra_sample.c`, `ghidra_alias.c`) pass the C and Zig differential
 harnesses against their normalised C; pointers in decompiler output are still refused.
-**Pointer slice (2026-12-17).** Pointers to local scalars lift: `int *p; p = &x; *p = v; y = *p;`
-(`REAddressOf`, `REDeref`, `REPointerAssign`). C emits native `&x`/`*p`; Zig emits `&x` and `p.*`
-with a scan that makes address-taken locals `var`; Python boxes address-taken variables in a
-small `_Cell` object. Still refused: pointer parameters, pointer-to-pointer, pointer casts,
-pointer arithmetic. 49 tests green.
+**Pointer slice (2026-12-17).** Pointers to scalars lift: `int *p; p = &x; *p = v; y = *p;` and
+pointer parameters `void bump(int *p)`, including `&param` (`REAddressOf`, `REDeref`,
+`REPointerAssign`). C emits native `&x`/`*p`; Zig emits `&x` and `p.*` with a scan that makes
+address-taken locals/params `var`; Python boxes address-taken locals (and pointer-typed params)
+in a `_Cell` object. Harness drivers pass pointer params by pointing at a temp and print the
+temp after the call. Still refused: pointer-to-pointer, pointer casts, pointer arithmetic and
+comparisons. 50 tests green.
 
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same

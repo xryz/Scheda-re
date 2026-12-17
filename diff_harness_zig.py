@@ -27,10 +27,17 @@ def zig_driver(fn) -> str:
     lines = ["const std = @import(\"std\");", "", "pub fn main() !void {",
              "    var it = std.process.args();", "    _ = it.next();",
              "    const stdout = std.io.getStdOut().writer();"]
-    names = []
+    args: list[str] = []
+    ptr_targets: list[tuple[str, str]] = []
     for i, p in enumerate(fn.parameters):
         n = f"a{i}"
-        names.append(n)
+        if p.type_name.endswith("*"):
+            elem = p.type_name[:-1]
+            tmp = f"pt{i}"
+            lines.append(f"    var {tmp}: {zty(elem)} = try std.fmt.parseInt({zty(elem)}, it.next().?, 10);")
+            args.append(f"&{tmp}")
+            ptr_targets.append((elem, tmp))
+            continue
         if p.type_name.startswith("struct "):
             t = zty(p.type_name)
             lines.append(f"    var {n}: {t} = undefined;")
@@ -38,19 +45,26 @@ def zig_driver(fn) -> str:
                 lines.append(f"    {n}.{fname} = try std.fmt.parseInt({zty(ftype)}, it.next().?, 10);")
         else:
             lines.append(f"    const {n} = try std.fmt.parseInt({zty(p.type_name)}, it.next().?, 10);")
-    call = f"{fn.symbol_name}(" + ", ".join(names) + ")"
+        args.append(n)
+    call = f"{fn.symbol_name}(" + ", ".join(args) + ")"
+    pieces: list[str] = []
     if ret == "void":
         lines.append(f"    {call};")
-        lines.append('    try stdout.print("ok\\n", .{});')
     elif getattr(fn, "return_type", "").startswith("struct "):
         fields = _struct_fields(fn, fn.return_type)
         lines.append(f"    const r = {call};")
-        fmt = " ".join("{d}" for _ in fields) + "\\n"
-        args = ", ".join(f"r.{f}" for f, _ in fields)
-        lines.append(f'    try stdout.print("{fmt}", .{{{args}}});')
+        for fname, _ in fields:
+            pieces.append(("r." + fname))
     else:
         lines.append(f"    const r = {call};")
-        lines.append('    try stdout.print("{d}\\n", .{r});')
+        pieces.append("r")
+    for elem, tmp in ptr_targets:
+        pieces.append(tmp)
+    if not pieces:
+        lines.append('    try stdout.print("ok\\n", .{});')
+    else:
+        fmt = " ".join("{d}" for _ in pieces) + "\\n"
+        lines.append(f'    try stdout.print("{fmt}", .{{{", ".join(pieces)}}});')
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -68,7 +82,9 @@ def compare_zig(src_path: str) -> tuple[int, int, int, int]:
         src = fh.read()
     fn = parse_function(src)
     ret = getattr(fn, "return_type", "int32")
-    if ret.startswith("float") or any(p.type_name.startswith("float") for p in fn.parameters):
+    if ret.startswith("float") or any(
+            (p.type_name[:-1] if p.type_name.endswith("*") else p.type_name).startswith("float")
+            for p in fn.parameters):
         print(f"{src_path}: skipped (float signature not driven)")
         return 0, 0, 0, 0
     zsrc = emit(fn, "zig") + "\n" + zig_driver(fn)

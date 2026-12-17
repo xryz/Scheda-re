@@ -221,6 +221,9 @@ class P:
             left = self.make_binary(op, left, right, op_span)
 
     def make_binary(self, op: str, left, right, span: SourceSpan):
+        for side in (left, right):
+            if getattr(side, "resolved_type", "").endswith("*"):
+                raise ParseError(f"pointer operand to {op!r} is not lifted")
         lt, rt = _rt(left), _rt(right)
         if op in ("==", "!=", "<", "<=", ">", ">="):
             resolved = "boolean"
@@ -261,6 +264,8 @@ class P:
             sp = self.span()
             self.take()
             operand = self.unary()
+            if getattr(operand, "resolved_type", "").endswith("*"):
+                raise ParseError(f"unary {tok!r} on a pointer is not lifted")
             if tok == "!":
                 resolved = "int32"
             elif tok == "~":
@@ -371,8 +376,6 @@ def parse_function(src: str) -> REFunction:
                 break
             pspan = p.span()
             ty = p.parse_type()
-            if ty.resolved_type.endswith("*"):
-                raise ParseError("pointer parameters are not lifted")
             pname = p.take()
             params.append(IRParameter(span=pspan, node_id="", name=pname,
                                       type_name=ty.resolved_type))

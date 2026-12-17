@@ -87,11 +87,23 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(src, "ptr_swap_sum", 1, 2), 8)
         self.assertEqual(run_py(src, "ptr_swap_sum", 0, 0), 5)
 
+    def test_pointer_params(self):
+        src = open(os.path.join(EX, "pointerparam2.c")).read()
+        ns = {}
+        exec(emit(parse_function(src), "python"), ns)
+        cell = ns["_Cell"](5)
+        self.assertEqual(ns["add_to"](cell, 3), 8)
+        self.assertEqual(cell.v, 8)
+        src2 = open(os.path.join(EX, "pointeraddr.c")).read()
+        ns2 = {}
+        exec(emit(parse_function(src2), "python"), ns2)
+        self.assertEqual(ns2["via_param_addr"](1), 5)
+
     def test_pointer_edges_refused(self):
         from cleartext_re.from_c import ParseError
-        for src in ["int f(int *p) { return 0; }",
-                    "int f(int a) { int **pp; return a; }",
-                    "int f(int a) { int *p = &a; return *(int *)p; }"]:
+        for src in ["int f(int a) { int **pp; return a; }",
+                    "int f(int a) { int *p = &a; return *(int *)p; }",
+                    "int f(int *p) { return *(p + 1); }"]:
             with self.assertRaises(ParseError):
                 parse_function(src)
 
@@ -120,7 +132,8 @@ class Frontend(unittest.TestCase):
         for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
                   "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
                   "ternary.c", "initlist.c", "dowhile.c", "structparam.c", "structret.c",
-                  "initdesig.c", "pointer.c"]:
+                  "initdesig.c", "pointer.c", "pointerparam.c", "pointerparam2.c",
+                  "pointeraddr.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

@@ -268,10 +268,13 @@ class _Emitter:
         args = ", ".join(p.name for p in self.fn.parameters)
         body = self.block(self.fn.body, 1) or ["    pass"]
         cell_def = []
-        if self.cells:
+        has_ptr_param = any(p.type_name.endswith("*") for p in self.fn.parameters)
+        if self.cells or has_ptr_param:
             cell_def = ["class _Cell:", "    __slots__ = ('v',)",
                         "    def __init__(self, v=0):", "        self.v = v", ""]
-        lines = cell_def + self.struct_defs() + [f"def {self.fn.symbol_name}({args}):"] + body
+        box = [f"    {p.name} = _Cell({p.name})"
+               for p in self.fn.parameters if p.name in self.cells]
+        lines = cell_def + self.struct_defs() + [f"def {self.fn.symbol_name}({args}):"] + box + body
         header: list[str] = []
         for name in self.helpers:
             header.append(_HELPERS[name])
