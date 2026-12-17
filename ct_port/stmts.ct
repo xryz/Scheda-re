@@ -74,14 +74,21 @@ To zero node:
   Set dead to halt using "no zero literal for type".
   return "".
 
+To enc ty:
+  expect ty as string.
+  If ty is equal to "":
+    return "-".
+  return replace text using ty and " " and "~".
+
 To assign node:
   expect mode as string.
   expect ty as string.
   expect name as string.
   expect value as string.
+  Set ety to enc ty using ty.
   Set a to text together using "(assign " and mode.
   Set b to text together using a and " ".
-  Set c to text together using b and ty.
+  Set c to text together using b and ety.
   Set d to text together using c and " ".
   Set e to text together using d and name.
   Set f to text together using e and " ".
@@ -273,7 +280,8 @@ To init items from:
     If too_big:
       Set dead to halt using "array initialiser out of bounds".
     Set idx_text to text of using use_idx.
-    Set pre_i to text together using "(idxassign " and elem.
+    Set elem_enc to enc ty using elem.
+    Set pre_i to text together using "(idxassign " and elem_enc.
     Set a_i to text together using pre_i and " ".
     Set b_i to text together using a_i and name.
     Set c_i to text together using b_i and " (int32 int ".
@@ -321,7 +329,8 @@ To init items from:
     Set fp_dot to text together using fp_pre and ".".
     Set fp_key to text together using fp_dot and fname.
     Set ftype to map get using types and fp_key and "unknown".
-    Set pre_f to text together using "(fieldassign " and ftype.
+    Set ftype_enc to enc ty using ftype.
+    Set pre_f to text together using "(fieldassign " and ftype_enc.
     Set a_f to text together using pre_f and " ".
     Set b_f to text together using a_f and name.
     Set c_f to text together using b_f and " ".
@@ -418,7 +427,8 @@ To parse assign from:
     If negate using has_field:
       Set dead to halt using "unknown field".
     Set fty to map get using types and fkey and "unknown".
-    Set pre to text together using "(fieldassign " and fty.
+    Set fty_enc to enc ty using fty.
+    Set pre to text together using "(fieldassign " and fty_enc.
     Set a to text together using pre and " ".
     Set b to text together using a and name.
     Set c to text together using b and " ".
@@ -443,7 +453,8 @@ To parse assign from:
       Set dead to halt using "indexed store on non-array".
     Set br to find text using ty and "[".
     Set elem to slice of using ty and 0 and br.
-    Set pre to text together using "(idxassign " and elem.
+    Set elem_enc to enc ty using elem.
+    Set pre to text together using "(idxassign " and elem_enc.
     Set a to text together using pre and " ".
     Set b to text together using a and name.
     Set c to text together using b and " ".
@@ -749,7 +760,8 @@ To parse ptr assign from:
   Set node to e_r["node"].
   Set semi_pos to e_r["next"].
   Set semi_next to take token using toks and semi_pos and ";".
-  Set pre to text together using "(ptrassign " and elem.
+  Set elem_enc to enc ty using elem.
+  Set pre to text together using "(ptrassign " and elem_enc.
   Set a to text together using pre and " ".
   Set b to text together using a and name.
   Set c to text together using b and " ".

@@ -216,6 +216,13 @@ To emit py node from:
   Set is_ref to kind is equal to "ref".
   If is_ref:
     Set lnxt to pos plus 5.
+    Set has_map to map has using state and "cells".
+    If has_map:
+      Set cm to map get using state and "cells" and "".
+      Set isc to map has using cm and atom.
+      If isc:
+        Set cell_text to text together using atom and ".v".
+        return {"text": cell_text, "next": lnxt}.
     return {"text": atom, "next": lnxt}.
   Set is_call to kind is equal to "call".
   If is_call:
@@ -332,6 +339,93 @@ To emit py node from:
     Set ty to replace text using typ and "~" and " ".
     Set text to py binary using atom and a and b and ty and state.
     return {"text": text, "next": next_b}.
+  Set is_field to kind is equal to "field".
+  If is_field:
+    Set cpos to pos plus 3.
+    Set cr to emit py node from using toks and cpos and state.
+    Set fname to item at using toks and cr["next"].
+    Set fn1 to cr["next"] plus 1.
+    Set after to fn1 plus 1.
+    Set t1 to text together using cr["text"] and ".".
+    Set text to text together using t1 and fname.
+    return {"text": text, "next": after}.
+  Set is_index to kind is equal to "index".
+  If is_index:
+    Set cpos to pos plus 3.
+    Set cr to emit py node from using toks and cpos and state.
+    Set ir to emit py node from using toks and cr["next"] and state.
+    Set after to ir["next"] plus 1.
+    Set t1 to text together using cr["text"] and "[".
+    Set t2 to text together using t1 and ir["text"].
+    Set text to text together using t2 and "]".
+    return {"text": text, "next": after}.
+  Set is_tern to kind is equal to "ternary".
+  If is_tern:
+    Set cpos to pos plus 3.
+    Set r1 to emit py node from using toks and cpos and state.
+    Set r2 to emit py node from using toks and r1["next"] and state.
+    Set r3 to emit py node from using toks and r2["next"] and state.
+    Set after to r3["next"] plus 1.
+    Set t1 to text together using "(" and r2["text"].
+    Set t2 to text together using t1 and " if ".
+    Set t3 to text together using t2 and r1["text"].
+    Set t4 to text together using t3 and " else ".
+    Set t5 to text together using t4 and r3["text"].
+    Set text to text together using t5 and ")".
+    return {"text": text, "next": after}.
+  Set is_deref to kind is equal to "deref".
+  If is_deref:
+    Set ppos to pos plus 3.
+    Set pr to emit py node from using toks and ppos and state.
+    Set after to pr["next"] plus 1.
+    Set text to text together using pr["text"] and ".v".
+    return {"text": text, "next": after}.
+  Set is_addr to kind is equal to "addr".
+  If is_addr:
+    Set __e1 to pos plus 6.
+    Set nm to item at using toks and __e1.
+    Set after to pos plus 9.
+    Set has_map to map has using state and "cells".
+    If negate using has_map:
+      Set dead to halt using "address-of on a non-cell".
+    Set cm to map get using state and "cells" and "".
+    Set isc to map has using cm and nm.
+    If negate using isc:
+      Set dead to halt using "address-of on a non-cell".
+    return {"text": nm, "next": after}.
+  Set is_zero to kind is equal to "zero".
+  If is_zero:
+    Set lnxt to pos plus 4.
+    Set dtyp to replace text using typ and "~" and " ".
+    Set zlen to length of using dtyp.
+    Set zl1 to zlen minus 1.
+    Set zlast to slice of using dtyp and zl1 and zlen.
+    Set zptr to zlast is equal to "*".
+    If zptr:
+      return {"text": "None", "next": lnxt}.
+    Set zarr to text contains using dtyp and "[".
+    If zarr:
+      Set br to find text using dtyp and "[".
+      Set elem to slice of using dtyp and 0 and br.
+      Set br1 to br plus 1.
+      Set rest to slice of using dtyp and br1 and zlen.
+      Set ntxt to replace text using rest and "]" and "".
+      Set dflt to "0".
+      If elem is equal to "boolean":
+        Set dflt to "False".
+      Set e5 to slice of using elem and 0 and 5.
+      If e5 is equal to "float":
+        Set dflt to "0.0".
+      Set z1 to text together using "[" and dflt.
+      Set z2 to text together using z1 and "] * ".
+      Set text to text together using z2 and ntxt.
+      return {"text": text, "next": lnxt}.
+    Set s7 to slice of using dtyp and 0 and 7.
+    If s7 is equal to "struct ":
+      Set sname to slice of using dtyp and 7 and zlen.
+      Set text to text together using sname and "()".
+      return {"text": text, "next": lnxt}.
+    Set dead to halt using "no Python zero".
   Set dead to halt using "unknown expr".
   return {"text": "", "next": pos}.
 

@@ -266,14 +266,16 @@ def _stmt_block_sx(body):
 def _stmt_sx(s):
     from cleartext_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
                                  REFieldAssign, REIndexAssign, REPointerAssign, REWhile)
+    def _ety(t):
+        return t.replace(" ", "~") if t else "-"
     if isinstance(s, REFieldAssign):
-        ty = s.type.resolved_type if s.type else ""
+        ty = _ety(s.type.resolved_type if s.type else "")
         return f"(fieldassign {ty} {s.collection.name} {s.field} {_sexpr(s.value)})"
     if isinstance(s, REIndexAssign):
-        ty = s.type.resolved_type if s.type else ""
+        ty = _ety(s.type.resolved_type if s.type else "")
         return f"(idxassign {ty} {s.collection.name} {_sexpr(s.index)} {_sexpr(s.value)})"
     if isinstance(s, REPointerAssign):
-        ty = s.type.resolved_type if s.type else ""
+        ty = _ety(s.type.resolved_type if s.type else "")
         return f"(ptrassign {ty} {s.pointer.name} {_sexpr(s.value)})"
     if isinstance(s, REBreak):
         return "(break)"
@@ -289,7 +291,7 @@ def _stmt_sx(s):
     if isinstance(s, REWhile):
         return f"(while {_sexpr(s.condition)} {_stmt_block_sx(s.body)})"
     if isinstance(s, REAssign):
-        ty = s.type.resolved_type if s.type else ""
+        ty = _ety(s.type.resolved_type if s.type else "")
         mode = "declared" if s.declared else "store"
         return f"(assign {mode} {ty} {s.name} {_sexpr(s.value)})"
     raise TypeError(type(s))
@@ -585,7 +587,7 @@ def check_emit_py_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int, i
             except Exception:  # noqa: BLE001
                 continue
             try:
-                fake = SimpleNamespace(return_type=None, body=[], parameters=[],
+                fake = SimpleNamespace(return_type=None, body=[st], parameters=[],
                                         symbol_name="f", structs=())
                 em = _Emitter(fake)
                 lines = em.block([st], 1)
@@ -605,6 +607,48 @@ def check_emit_py_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int, i
                 failed += 1
                 if verbose or failed <= 5:
                     print(f"  MISMATCH py stmt {sn!r} [{sexpr[:70]}]: ct={got!r} py={want!r}")
+    return matched, failed, unported
+
+
+def check_emit_py_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
+    from cleartext_re import parse_function
+    from cleartext_re import emit as emit_entry
+    from cleartext_re.ir import UnsafeConstruct
+    ns = load_ct_module(ct_path)
+    fn_ct = ns["emit_py_function_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    matched = unported = failed = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+        try:
+            f = parse_function(src)
+        except Exception:  # noqa: BLE001
+            continue
+        params = ";".join(f"{p.type_name} {p.name}" for p in f.parameters)
+        if params:
+            params = params.replace(" ", "~")
+        part = f"(params {params})" if params else "(params)"
+        fn_sexpr = f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} {_stmt_block_sx(f.body)})"
+        try:
+            want = emit_entry(f, "python")
+        except UnsafeConstruct:
+            want = "ERR"
+        try:
+            got = fn_ct(fn_sexpr)
+        except Exception:  # noqa: BLE001
+            got = "ERR"
+        if got == want:
+            matched += 1
+        elif got == "ERR" and want != "ERR":
+            unported += 1
+        else:
+            failed += 1
+            if verbose or failed <= 3:
+                print(f"  MISMATCH py_fn {name}:")
+                print("   ct:", repr(got[:400]))
+                print("   py:", repr(want[:400]))
     return matched, failed, unported
 
 

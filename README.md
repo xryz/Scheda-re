@@ -372,3 +372,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
   + break). `check_emit_py_stmt`: **68 matched, 14 unported, 0 mismatches** vs Python
   `_Emitter.block` (lines and helper flags). 71 tests green. Cells, struct types in statement
   tokens and ptrassign remain unported.
+
+
+## `.ct` port: emit_python complete for non-struct functions (2026-12-17)
+
+- Extensions: `field`/`index`/`ternary`/`zero`/`addr`/`deref` in `emit_py_expr.ct`; cells
+  (address-taken locals detected from `addr ... ref name` tokens), `_Cell` boxing, cell stores,
+  `ptrassign`, declaration/store null rules, and `emit py function text` (headers `_cdiv`/`_crem`,
+  `_Cell` class, box lines, def line, body, trailing newline) in `emit_py_stmt.ct`.
+- Statement sexprs now encode types (`~` for space, `-` for empty) in `stmts.ct` and the harness —
+  `check_func` 31/31 on all examples including struct/array files.
+- Verified against Python: expr 34/0 mismatches (2 unported), stmt 81/0 (1 unported, pointer
+  comparison), func **23/0 (6 unported, structs)**. 72 tests green.

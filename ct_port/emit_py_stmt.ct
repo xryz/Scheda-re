@@ -4,6 +4,56 @@ use emit_expr.
 use emit_py_expr.
 
 Export emit py stmt text.
+Export emit py function text.
+
+To py collect cells:
+  expect toks as iterable[string].
+  Set m to {"~": 0}.
+  Set n to length of using toks.
+  Set n1 to n minus 1.
+  Set found to false.
+  Set has_any to n is greater than 0.
+  If has_any:
+    Repeat for each i in range numbers using 0 and n1:
+      Set t to item at using toks and i.
+      Set isa to t is equal to "addr".
+      If isa:
+        Set j to i plus 4.
+        Set nm to item at using toks and j.
+        Set m to map put using m and nm and 1.
+        Set found to true.
+  return {"cells": m, "any": found}.
+
+To py is cell:
+  expect state as object.
+  expect name as string.
+  Set hm to map has using state and "cells".
+  If negate using hm:
+    return false.
+  Set cm to map get using state and "cells" and "".
+  return map has using cm and name.
+
+To py ends star:
+  expect ty as string.
+  Set n to length of using ty.
+  Set n1 to n minus 1.
+  Set last to slice of using ty and n1 and n.
+  return last is equal to "*".
+
+To py add line:
+  expect s as string.
+  expect ln as string.
+  Set blank to s is equal to "".
+  If blank:
+    return ln.
+  Set t to text together using s and "\n".
+  return text together using t and ln.
+
+To py dec ty:
+  expect t as string.
+  If t is equal to "-":
+    return "".
+  return replace text using t and "~" and " ".
 
 To py pad:
   expect level as number.
@@ -185,6 +235,16 @@ To emit py stmt from:
     Set tlast to slice of using ty and tn1 and tn.
     Set is_ptr to tlast is equal to "*".
     Set ptr_decl to both using is_decl and is_ptr.
+    Set cell_decl to false.
+    If is_decl:
+      Set cell_decl to py is cell using state and name.
+    If cell_decl:
+      Set sr0 to py store from using toks and expr_pos and state and ty.
+      Set c1 to text together using pad and name.
+      Set c2 to text together using c1 and " = _Cell(".
+      Set c3 to text together using c2 and sr0["text"].
+      Set line to text together using c3 and ")".
+      return {"out": line, "next": end_pos}.
     If ptr_decl:
       Set __s9 to expr_pos plus 2.
       Set vkind to item at using toks and __s9.
@@ -203,6 +263,25 @@ To emit py stmt from:
       Set r to emit py node from using toks and expr_pos and state.
       Set line to text together using a2 and r["text"].
       return {"out": line, "next": end_pos}.
+    Set cell_name to py is cell using state and name.
+    If cell_name:
+      Set sr1 to py store from using toks and expr_pos and state and ty.
+      Set v1 to text together using pad and name.
+      Set v2 to text together using v1 and ".v = ".
+      Set line to text together using v2 and sr1["text"].
+      return {"out": line, "next": end_pos}.
+    If is_ptr:
+      Set __t1 to expr_pos plus 2.
+      Set vkind2 to item at using toks and __t1.
+      Set __t2 to expr_pos plus 3.
+      Set vatom2 to item at using toks and __t2.
+      Set ik2 to vkind2 is equal to "int".
+      Set zv2 to vatom2 is equal to "0".
+      Set iz2 to both using ik2 and zv2.
+      If iz2:
+        Set n1 to text together using pad and name.
+        Set line to text together using n1 and " = None".
+        return {"out": line, "next": end_pos}.
     Set sr to py store from using toks and expr_pos and state and ty.
     Set a1 to text together using pad and name.
     Set a2 to text together using a1 and " = ".
@@ -231,8 +310,7 @@ To emit py stmt from:
     Set etok to item at using toks and e2.
     Set e_empty to etok is equal to ")".
     If e_empty:
-      Set next_e to else_pos plus 3.
-      return {"out": out1, "next": next_e}.
+      return {"out": out1, "next": end_pos}.
     Set eb to emit py block from using toks and else_pos and state and nind.
     Set eb_out to eb["out"].
     Set eb_empty to eb_out is equal to "".
@@ -243,8 +321,7 @@ To emit py stmt from:
     Set nlb to text together using nla and eline.
     Set nlc to text together using nlb and "\n".
     Set out2 to text together using nlc and eb_out.
-    Set next_b to eb["next"].
-    return {"out": out2, "next": next_b}.
+    return {"out": out2, "next": end_pos}.
   Set is_while to kind is equal to "while".
   If is_while:
     Set cond_pos to pos plus 2.
@@ -307,6 +384,23 @@ To emit py stmt from:
     Set a4 to text together using a3 and "] = ".
     Set line to text together using a4 and sr["text"].
     return {"out": line, "next": end_pos}.
+  Set is_ptra to kind is equal to "ptrassign".
+  If is_ptra:
+    Set __t3 to pos plus 2.
+    Set tyenc to item at using toks and __t3.
+    Set ty to py dec ty using tyenc.
+    Set __t4 to pos plus 3.
+    Set name to item at using toks and __t4.
+    Set val_pos to pos plus 4.
+    Set sr to py store from using toks and val_pos and state and ty.
+    Set cname to py is cell using state and name.
+    Set base to name.
+    If cname:
+      Set base to text together using name and ".v".
+    Set a1 to text together using pad and base.
+    Set a2 to text together using a1 and ".v = ".
+    Set line to text together using a2 and sr["text"].
+    return {"out": line, "next": end_pos}.
   Set is_do to kind is equal to "do".
   If is_do:
     Set cond_pos to pos plus 2.
@@ -340,7 +434,9 @@ To emit py stmt text:
   expect stmt_sexpr as string.
   expect ind as number.
   Set toks to sexpr tokens using stmt_sexpr.
-  Set state to {"cdiv": 0, "crem": 0, "ret": ""}.
+  Set cc to py collect cells using toks.
+  Set cmap to cc["cells"].
+  Set state to {"cdiv": 0, "crem": 0, "ret": "", "cells": cmap}.
   Set r to emit py stmt from using toks and 0 and state and ind.
   Set h_cdiv to map get using state and "cdiv" and 0.
   Set h_crem to map get using state and "crem" and 0.
@@ -351,3 +447,86 @@ To emit py stmt text:
     Set helpers to text together using helpers and " crem".
   Set out to r["out"].
   return {"out": out, "helpers": helpers}.
+
+To emit py function text:
+  expect fn_sexpr as string.
+  Set toks to sexpr tokens using fn_sexpr.
+  Set ntok to length of using toks.
+  Set nt1 to ntok minus 1.
+  Repeat for each i in range numbers using 0 and nt1:
+    Set tk to item at using toks and i.
+    Set isst to text contains using tk and "struct~".
+    If isst:
+      Set dead to halt using "structs not ported".
+  Set ret_enc to item at using toks and 2.
+  Set ret to py dec ty using ret_enc.
+  Set fname to item at using toks and 3.
+  Set p_tok to item at using toks and 6.
+  Set is_close to p_tok is equal to ")".
+  Set args to "".
+  Set boxes to "".
+  Set has_ptr to false.
+  Set cr0 to py collect cells using toks.
+  Set cells_map to cr0["cells"].
+  Set cells_any to cr0["any"].
+  Set body_start to 8.
+  If is_close:
+    Set body_start to 7.
+  Otherwise:
+    Set entries to split text using p_tok and ";".
+    Set first_arg to true.
+    Repeat for each ent in entries:
+      Set parts to split text using ent and "~".
+      Set pty to item at using parts and 0.
+      Set pname to item at using parts and 1.
+      Set ptyd to py dec ty using pty.
+      If first_arg:
+        Set args to pname.
+        Set first_arg to false.
+      Otherwise:
+        Set a1 to text together using args and ", ".
+        Set args to text together using a1 and pname.
+      Set pstar to py ends star using ptyd.
+      If pstar:
+        Set has_ptr to true.
+      Set in_cells to map has using cells_map and pname.
+      If in_cells:
+        Set bx to text together using "    " and pname.
+        Set bx2 to text together using bx and " = _Cell(".
+        Set bx3 to text together using bx2 and pname.
+        Set bx4 to text together using bx3 and ")".
+        Set b_empty to boxes is equal to "".
+        If b_empty:
+          Set boxes to bx4.
+        Otherwise:
+          Set bxnl to text together using boxes and "\n".
+          Set boxes to text together using bxnl and bx4.
+  Set state to {"cdiv": 0, "crem": 0, "ret": ret, "cells": cells_map}.
+  Set br to emit py block from using toks and body_start and state and 1.
+  Set body to br["out"].
+  If body is equal to "":
+    Set body to "    pass".
+  Set out to "".
+  Set h_cdiv to map get using state and "cdiv" and 0.
+  Set h_crem to map get using state and "crem" and 0.
+  If h_cdiv is greater than 0:
+    Set cdiv_text to "def _cdiv(a, b):\n    q = abs(a) // abs(b)\n    return -q if (a < 0) != (b < 0) else q\n".
+    Set out to py add line using out and cdiv_text.
+  If h_crem is greater than 0:
+    Set crem_text to "def _crem(a, b):\n    return a - _cdiv(a, b) * b\n".
+    Set out to py add line using out and crem_text.
+  Set need_cells to either using cells_any and has_ptr.
+  If need_cells:
+    Set cdef to "class _Cell:\n    __slots__ = ('v',)\n    def __init__(self, v=0):\n        self.v = v\n".
+    Set out to py add line using out and cdef.
+  Set d1 to text together using "def " and fname.
+  Set d2 to text together using d1 and "(".
+  Set d3 to text together using d2 and args.
+  Set defline to text together using d3 and "):".
+  Set out to py add line using out and defline.
+  Set b_empty2 to boxes is equal to "".
+  If negate using b_empty2:
+    Set out to py add line using out and boxes.
+  Set out to py add line using out and body.
+  Set nl to text together using out and "\n".
+  return nl.
