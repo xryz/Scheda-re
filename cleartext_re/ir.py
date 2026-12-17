@@ -155,6 +155,25 @@ class REFieldAssign(IRNode):
 
 
 @dataclass(frozen=True)
+class REIndex(IRNode):
+    """C `a[i]` — element read from a constant-size local array."""
+
+    collection: "REExpression"
+    index: "REExpression"
+    resolved_type: str
+
+
+@dataclass(frozen=True)
+class REIndexAssign(IRNode):
+    """C `a[i] = value;` — element store into a constant-size local array."""
+
+    collection: "REExpression"
+    index: "REExpression"
+    value: "REExpression"
+    type: Type | None = None
+
+
+@dataclass(frozen=True)
 class REZero(IRNode):
     """The zero value of a type (C `struct P p;` — no explicit initialiser in the source)."""
 
@@ -227,6 +246,7 @@ REStatement = (
     | REWhile
     | REBreak
     | REFieldAssign
+    | REIndexAssign
     | IRFunction
 )
 REExpression = (
@@ -242,6 +262,7 @@ REExpression = (
     | RECall
     | RERaw
     | REZero
+    | REIndex
 )
 
 
@@ -383,6 +404,14 @@ def _serialize_statement(node) -> dict:
         return payload
     if isinstance(node, REBreak):
         return _base(node, "re_break")
+    if isinstance(node, REIndexAssign):
+        payload = _base(node, "re_index_assign")
+        payload["collection"] = _serialize_expression(node.collection)
+        payload["index"] = _serialize_expression(node.index)
+        payload["expression"] = _serialize_expression(node.value)
+        if node.type is not None:
+            payload["type"] = node.type.resolved_type
+        return payload
     if isinstance(node, REFieldAssign):
         payload = _base(node, "re_field_assign")
         payload["collection"] = _serialize_expression(node.collection)
@@ -438,12 +467,17 @@ def _serialize_expression(node) -> dict:
                 "resolved_type": node.resolved_type}
     if isinstance(node, REZero):
         return {**_base(node, "re_zero"), "resolved_type": node.resolved_type}
+    if isinstance(node, REIndex):
+        return {**_base(node, "re_index"), "resolved_type": node.resolved_type,
+                "collection": _serialize_expression(node.collection),
+                "index": _serialize_expression(node.index)}
     raise AssertionError(f"Unhandled IR expression: {node!r}")
 
 
 __all__ = [
     "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
-    "REReference", "REFunction", "REBreak", "REFieldAssign", "REZero", "REStatement",
+    "REReference", "REFunction", "REBreak", "REFieldAssign", "REIndex", "REIndexAssign",
+    "REZero", "REStatement",
     "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",
     "type_from_resolved",

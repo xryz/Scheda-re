@@ -16,8 +16,8 @@ C semantics the core's Python mapping would otherwise silently change, handled e
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REReference,
-    RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
+    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REIndex,
+    REIndexAssign, REReference, RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
     Type, UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -93,7 +93,13 @@ class _Emitter:
             return self._cast(e)
         if isinstance(e, IRPropertyAccess):
             return f"{self.expr(e.collection)}.{e.property_name}"
+        if isinstance(e, REIndex):
+            return f"{self.expr(e.collection)}[{self.expr(e.index)}]"
         if isinstance(e, REZero):
+            if "[" in e.resolved_type:
+                elem, rest = e.resolved_type.split("[", 1)
+                n = rest.rstrip("]")
+                return f"[{_py_default(elem)}] * {n}"
             if e.resolved_type.startswith("struct "):
                 return f"{e.resolved_type.split(' ', 1)[1]}()"
             raise UnsafeConstruct(f"no Python zero for {e.resolved_type!r}")
@@ -186,6 +192,9 @@ class _Emitter:
                 out.append(f"{pad}break")
             elif isinstance(s, REFieldAssign):
                 out.append(f"{pad}{self.expr(s.collection)}.{s.field} = "
+                           f"{self._store(s.value, s.type)}")
+            elif isinstance(s, REIndexAssign):
+                out.append(f"{pad}{self.expr(s.collection)}[{self.expr(s.index)}] = "
                            f"{self._store(s.value, s.type)}")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")

@@ -57,6 +57,16 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(brk, "first_over", 7), 7)
         self.assertEqual(run_py(brk, "first_over", 500), 100)
 
+    def test_array_index_read_write(self):
+        src = open(os.path.join(EX, "arrays.c")).read()
+        self.assertEqual(run_py(src, "arr_sum", 1, 2), 8)
+        self.assertEqual(run_py(src, "arr_sum", -4, 10), 14)
+
+    def test_pointers_refused(self):
+        from cleartext_re.from_c import ParseError
+        with self.assertRaises(ParseError):
+            parse_function("int f(int a){ int *p; return a; }")
+
     def test_struct_field_read_write(self):
         src = open(os.path.join(EX, "struct.c")).read()
         self.assertEqual(run_py(src, "sum_fields", 3, 4), 8)
@@ -69,7 +79,7 @@ class Frontend(unittest.TestCase):
     @unittest.skipUnless(shutil.which("gcc"), "gcc not available")
     def test_differential_new_examples(self):
         for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
-                  "switch.c", "switchbreak.c", "break.c", "struct.c"]:
+                  "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

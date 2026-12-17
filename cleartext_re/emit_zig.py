@@ -19,8 +19,8 @@ parameters the body assigns.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REReference,
-    RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
+    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REIndex,
+    REIndexAssign, REReference, RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -35,6 +35,9 @@ def zty(resolved: str) -> str:
         return "void"
     if resolved.startswith("struct "):
         return resolved.split(" ", 1)[1]
+    if "[" in resolved:
+        base, rest = resolved.split("[", 1)
+        return f"[{rest.rstrip(']')}]{zty(base)}"
     t = type_from_resolved(resolved)
     if t is None:
         raise UnsafeConstruct(f"no Zig type for IR type {resolved!r}")
@@ -72,6 +75,9 @@ class _ZigEmitter:
             elif isinstance(s, REFieldAssign):
                 if isinstance(s.collection, REReference):
                     self.assigned.add(s.collection.name)
+            elif isinstance(s, REIndexAssign):
+                if isinstance(s.collection, REReference):
+                    self.assigned.add(s.collection.name)
             elif isinstance(s, IRIf):
                 self._scan(s.then_body)
                 self._scan(s.otherwise_body)
@@ -92,7 +98,9 @@ class _ZigEmitter:
             return self.truthy(node, s)
         if src == "bool":
             return self.as_int(target, s)
-        if src != target and src[0] in "iu" and target[0] in "iu":
+        if (src != target and len(src) > 1 and src[1:].isdigit()
+                and len(target) > 1 and target[1:].isdigit()
+                and src[0] in "iu" and target[0] in "iu"):
             sb, tb = int(src[1:]), int(target[1:])
             if sb == tb:
                 return f"@as({target}, @bitCast({s}))"
@@ -121,6 +129,11 @@ class _ZigEmitter:
             return self._cast(e)
         if isinstance(e, IRPropertyAccess):
             return f"{self.expr(e.collection)}.{e.property_name}"
+        if isinstance(e, REIndex):
+            coll = self.expr(e.collection)
+            if isinstance(e.index, IRInteger):
+                return f"{coll}[{e.index.value}]"
+            return f"{coll}[@as(usize, @intCast({self.expr(e.index)}))]"
         if isinstance(e, REZero):
             return f"std.mem.zeroes({zty(e.resolved_type)})"
         if isinstance(e, (IRBinary, REBinary)):
@@ -233,6 +246,12 @@ class _ZigEmitter:
                 ty = zty(s.type.resolved_type) if s.type is not None else "i32"
                 out.append(f"{pad}{self.expr(s.collection)}.{s.field} = "
                            f"{self.store(s.value, ty)};")
+            elif isinstance(s, REIndexAssign):
+                ty = zty(s.type.resolved_type) if s.type is not None else "i32"
+                coll = self.expr(s.collection)
+                idx = (f"{s.index.value}" if isinstance(s.index, IRInteger)
+                       else f"@as(usize, @intCast({self.expr(s.index)}))")
+                out.append(f"{pad}{coll}[{idx}] = {self.store(s.value, ty)};")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
         return out

@@ -10,8 +10,8 @@ a construct the front-end could not lift must become a diagnostic, not a cast.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REReference,
-    RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
+    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REIndex,
+    REIndexAssign, REReference, RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -56,6 +56,8 @@ class _Emitter:
             return f"(({ctype(e.resolved_type)})({self.expr(e.operand)}))"
         if isinstance(e, IRPropertyAccess):
             return f"(({self.expr(e.collection)}).{e.property_name})"
+        if isinstance(e, REIndex):
+            return f"({self.expr(e.collection)}[{self.expr(e.index)}])"
         if isinstance(e, REZero):
             return "{0}"
         if isinstance(e, (IRBinary, REBinary)):
@@ -73,7 +75,13 @@ class _Emitter:
                     out.append(f"{pad}return {self.expr(s.expression)};")
             elif isinstance(s, REAssign):
                 if s.declared and s.type is not None:
-                    out.append(f"{pad}{ctype(s.type.resolved_type)} {s.name} = {self.expr(s.value)};")
+                    t = s.type.resolved_type
+                    if "[" in t:
+                        base, rest = t.split("[", 1)
+                        n = rest.rstrip("]")
+                        out.append(f"{pad}{ctype(base)} {s.name}[{n}] = {self.expr(s.value)};")
+                    else:
+                        out.append(f"{pad}{ctype(t)} {s.name} = {self.expr(s.value)};")
                 else:
                     out.append(f"{pad}{s.name} = {self.expr(s.value)};")
             elif isinstance(s, IRIf):
@@ -92,6 +100,9 @@ class _Emitter:
                 out.append(f"{pad}break;")
             elif isinstance(s, REFieldAssign):
                 out.append(f"{pad}{self.expr(s.collection)}.{s.field} = {self.expr(s.value)};")
+            elif isinstance(s, REIndexAssign):
+                out.append(f"{pad}{self.expr(s.collection)}[{self.expr(s.index)}] = "
+                           f"{self.expr(s.value)};")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
         return out

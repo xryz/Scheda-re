@@ -18,7 +18,8 @@ from dataclasses import dataclass
 
 from .ir import (
     CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign,
-    REReference, RERaw, REFunction, REUnary, REWhile, REZero, Type, UNKNOWN_SPAN,
+    REIndex, REIndexAssign, REReference, RERaw, REFunction, REUnary, REWhile, REZero, Type,
+    UNKNOWN_SPAN,
     assign_node_ids,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRPropertyAccess, IRReturn,
     SourceSpan,
@@ -214,6 +215,8 @@ class P:
 
     def unary(self):
         tok = self.peek()
+        if tok in ("&", "*"):
+            raise ParseError("address-of `&` / dereference `*` (pointers) are not lifted")
         if tok in ("-", "!", "~"):
             sp = self.span()
             self.take()
@@ -232,20 +235,34 @@ class P:
         return self.postfix(self.primary_base())
 
     def postfix(self, base):
-        while self.peek() == ".":
-            self.take(".")
-            fsp = self.span()
-            field = self.take()
-            rt = getattr(base, "resolved_type", "")
-            if not rt.startswith("struct "):
-                raise ParseError(f"field access .{field} on non-struct type {rt!r}")
-            fields = dict(self.structs.get(rt.split(" ", 1)[1], []))
-            if field not in fields:
-                raise ParseError(f"unknown field {field!r} on {rt}")
-            base = IRPropertyAccess(span=fsp, node_id="", collection=base,
-                                    property_name=field,
-                                    resolved_type=fields[field].resolved_type)
-        return base
+        while True:
+            if self.peek() == ".":
+                self.take(".")
+                fsp = self.span()
+                field = self.take()
+                rt = getattr(base, "resolved_type", "")
+                if not rt.startswith("struct "):
+                    raise ParseError(f"field access .{field} on non-struct type {rt!r}")
+                fields = dict(self.structs.get(rt.split(" ", 1)[1], []))
+                if field not in fields:
+                    raise ParseError(f"unknown field {field!r} on {rt}")
+                base = IRPropertyAccess(span=fsp, node_id="", collection=base,
+                                        property_name=field,
+                                        resolved_type=fields[field].resolved_type)
+                continue
+            if self.peek() == "[":
+                isp = self.span()
+                self.take("[")
+                idx = self.expr()
+                self.take("]")
+                rt = getattr(base, "resolved_type", "")
+                if "[" not in rt:
+                    raise ParseError(f"indexing a non-array ({rt!r})")
+                elem = rt.split("[", 1)[0]
+                base = REIndex(span=isp, node_id="", collection=base, index=idx,
+                               resolved_type=elem)
+                continue
+            return base
 
     def primary_base(self):
         sp = self.span()
@@ -429,7 +446,23 @@ def statement(p: P):
 def _declaration(p: P):
     sp = p.span()
     ty = p.parse_type()
+    if p.peek() == "*":
+        raise ParseError("pointer declarations are not lifted")
     name = p.take()
+    if p.peek() == "[":
+        p.take("[")
+        size = p.take()
+        if not size.isdigit():
+            raise ParseError("array size must be an integer literal")
+        p.take("]")
+        if p.peek() == "=":
+            raise ParseError("array initialiser lists are not lifted")
+        p.take(";")
+        aty = Type(f"{ty.resolved_type}[{size}]", 0)
+        p.types[name] = aty
+        return REAssign(span=sp, node_id="", name=name,
+                        value=REZero(span=sp, node_id="", resolved_type=aty.resolved_type),
+                        type=aty, declared=True)
     val = None
     if p.peek() == "=":
         p.take()
@@ -474,6 +507,24 @@ def simple_statement(p: P, semi: bool = True):
         raise ParseError(f"unsupported statement starting at {tok!r}")
     name = tok
     n1, n2, n3 = p.peek(1), p.peek(2), p.peek(3)
+    # array element store: a[i] = expr;
+    if n1 == "[":
+        p.take()
+        p.take("[")
+        idx = p.expr()
+        p.take("]")
+        p.take("=")
+        rhs = p.expr()
+        if semi:
+            p.take(";")
+        ty = p.types.get(name)
+        if ty is None or "[" not in ty.resolved_type:
+            raise ParseError(f"indexed store on non-array {name!r}")
+        elem = ty.resolved_type.split("[", 1)[0]
+        ref = REReference(span=sp, node_id="", name=name, resolved_type=ty.resolved_type)
+        ety = _KNOWN_TYPES.get(elem) or _INT32
+        return REIndexAssign(span=sp, node_id="", collection=ref, index=idx,
+                             value=rhs, type=ety)
     # struct field store: s.f = expr;
     if n1 == ".":
         p.take()
