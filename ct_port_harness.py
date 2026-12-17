@@ -406,6 +406,45 @@ def check_emit_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     return passed, failed
 
 
+def check_emit_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re.emit_ct import _CtEmitter
+    from cleartext_re.from_c import P, tokenize, stmts as parse_stmts
+    from cleartext_re.ir import UnsafeConstruct
+    ns = load_ct_module(ct_path)
+    fn = ns["emit_stmt_text"]
+    passed = failed = 0
+    for sn in STMT_CASES:
+        p = P(sn, tokenize(sn))
+        p.types = {}
+        try:
+            body = parse_stmts(p, until="")
+        except Exception:  # noqa: BLE001
+            continue
+        for st in body:
+            try:
+                sexpr = _stmt_sx(st)
+            except Exception:  # noqa: BLE001
+                continue
+            try:
+                em = _CtEmitter(None)
+                em.out = []
+                em.emit_stmt(st, 1)
+                want = "\n".join(em.out)
+            except UnsafeConstruct:
+                want = "ERR"
+            try:
+                got = fn(sexpr, "  ")
+            except Exception:  # noqa: BLE001
+                got = "ERR"
+            if got == want:
+                passed += 1
+            else:
+                failed += 1
+                if verbose or failed <= 5:
+                    print(f"  MISMATCH emit_stmt {sn!r} [{sexpr[:60]}]: ct={got!r} py={want!r}")
+    return passed, failed
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0

@@ -3,6 +3,8 @@ using reverse.
 use syntax.
 
 Export emit expr text.
+Export emit node from.
+Export emit operand from.
 Export sexpr tokens.
 
 To join token to:

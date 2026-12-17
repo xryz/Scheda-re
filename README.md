@@ -304,3 +304,16 @@ python3 ct_port_harness.py ct_port/syntax.ct
   Refusals mirror `emit_ct`: unknown operator, integer `/`, zero-arg calls, unary/unsupported nodes.
 - `ct_port_harness.py` `check_emit_expr`: **36/36 equal** to Python `_CtEmitter.expr` (pre lines
   and text, including refusal cases). 65 tests green.
+
+
+## `.ct` port: emit side — statement emitter (2026-12-17)
+
+- `ct_port/emit_stmt.ct` — statement emitter over the S-expression AST: `Set`/`return`/`If`-
+  `Otherwise` emission, synthetic `If 1` flattening, boolean-condition check (`==` `>` `<` or
+  boolean-typed condition), empty-If refusal, bare-return refusal, other statements refused;
+  reuses `emit_node_from`/`sexpr tokens` from `emit_expr.ct` with a shared state map
+  (`n` temp counter, `indent` pad).
+- `ct_port_harness.py` `check_emit_stmt`: **82/82 equal** to Python `_CtEmitter.emit_stmt`
+  over every statement of the STMT_CASES snippets. 66 tests green.
+- Not yet ported: single-exit lowering (`_has_return`/`_terminates`/`_emit_tail`) and the `emit()`
+  entry (function header + body).

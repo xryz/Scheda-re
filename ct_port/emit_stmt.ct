@@ -1,0 +1,163 @@
+using core.
+using reverse.
+use syntax.
+use emit_expr.
+
+Export emit stmt text.
+Export emit stmt from.
+
+To join stmt lines:
+  expect a as string.
+  expect b as string.
+  Set ae to a is equal to "".
+  If ae:
+    return b.
+  Set be to b is equal to "".
+  If be:
+    return a.
+  Set nl to text together using a and "\n".
+  return text together using nl and b.
+
+To emit stmts seq from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect pad as string.
+  Set tok to item at using toks and pos.
+  Set done to tok is equal to ")".
+  If done:
+    Set after to pos plus 1.
+    return {"out": "", "next": after}.
+  Set r to emit stmt from using toks and pos and state and pad.
+  Set first to r["out"].
+  Set after_first to r["next"].
+  Set rest to emit stmts seq from using toks and after_first and state and pad.
+  Set rest_out to rest["out"].
+  Set out to join stmt lines using first and rest_out.
+  Set next to rest["next"].
+  return {"out": out, "next": next}.
+
+To emit stmt from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect pad as string.
+  Set marked_pad to map put using state and "indent" and pad.
+  Set k1 to pos plus 1.
+  Set kind to item at using toks and k1.
+  Set is_block to kind is equal to "block".
+  If is_block:
+    Set start to pos plus 2.
+    Set r to emit stmts seq from using toks and start and state and pad.
+    Set out to r["out"].
+    Set next to r["next"].
+    return {"out": out, "next": next}.
+  Set is_assign to kind is equal to "assign".
+  If is_assign:
+    Set name_pos to pos plus 4.
+    Set name to item at using toks and name_pos.
+    Set expr_pos to pos plus 5.
+    Set em to emit node from using toks and expr_pos and state and 0.
+    Set text to em["text"].
+    Set pre to em["pre"].
+    Set a to text together using pad and "Set ".
+    Set b to text together using a and name.
+    Set c to text together using b and " to ".
+    Set d to text together using c and text.
+    Set line to text together using d and ".".
+    Set out to join stmt lines using pre and line.
+    Set next to em["next"] plus 1.
+    return {"out": out, "next": next}.
+  Set is_return to kind is equal to "return".
+  If is_return:
+    Set arg_pos to pos plus 2.
+    Set tok2 to item at using toks and arg_pos.
+    Set bare to tok2 is equal to ")".
+    If bare:
+      Set dead to halt using "`return;` has no ClearText form".
+    Set em to emit node from using toks and arg_pos and state and 0.
+    Set text to em["text"].
+    Set pre to em["pre"].
+    Set a to text together using pad and "return ".
+    Set b to text together using a and text.
+    Set line to text together using b and ".".
+    Set out to join stmt lines using pre and line.
+    Set next to em["next"] plus 1.
+    return {"out": out, "next": next}.
+  Set is_if to kind is equal to "if".
+  If is_if:
+    Set cond_pos to pos plus 2.
+    Set ctyp_pos to cond_pos plus 1.
+    Set ctyp to item at using toks and ctyp_pos.
+    Set ckind_pos to cond_pos plus 2.
+    Set ckind to item at using toks and ckind_pos.
+    Set cval_pos to cond_pos plus 3.
+    Set cval to item at using toks and cval_pos.
+    Set is_synth to false.
+    Set ckind_int to ckind is equal to "int".
+    If ckind_int:
+      If cval is equal to "1":
+        Set is_synth to true.
+    If is_synth:
+      Set then_block_pos to cond_pos plus 5.
+      Set tb to emit stmt from using toks and then_block_pos and state and pad.
+      Set out_s to tb["out"].
+      Set next_s to tb["next"].
+      return {"out": out_s, "next": next_s}.
+    Set ckind_bin to ckind is equal to "bin".
+    Set op_ok to false.
+    If ckind_bin:
+      Set cop to item at using toks and cval_pos.
+      Set is_eq to cop is equal to "==".
+      Set is_gt to cop is equal to ">".
+      Set is_lt to cop is equal to "<".
+      Set ok1 to either using is_eq and is_gt.
+      If either using ok1 and is_lt:
+        Set op_ok to true.
+    Set typ_bool1 to ctyp is equal to "boolean".
+    Set typ_bool2 to ctyp is equal to "bool".
+    Set typ_ok to either using typ_bool1 and typ_bool2.
+    Set cond_ok to either using op_ok and typ_ok.
+    If negate using cond_ok:
+      Set dead to halt using "ClearText If requires a boolean condition".
+    Set em to emit node from using toks and cond_pos and state and 0.
+    Set cond_text to em["text"].
+    Set pre to em["pre"].
+    Set then_pos to em["next"].
+    Set t2_pos to then_pos plus 2.
+    Set t_inner to item at using toks and t2_pos.
+    Set t_empty to t_inner is equal to ")".
+    If t_empty:
+      Set dead to halt using "empty If body has no ClearText form".
+    Set pad2 to text together using pad and "  ".
+    Set tb to emit stmt from using toks and then_pos and state and pad2.
+    Set tb_out to tb["out"].
+    Set h1 to text together using pad and "If ".
+    Set h2 to text together using h1 and cond_text.
+    Set if_line to text together using h2 and ":".
+    Set acc1 to join stmt lines using pre and if_line.
+    Set acc2 to join stmt lines using acc1 and tb_out.
+    Set else_pos to tb["next"].
+    Set e2_pos to else_pos plus 2.
+    Set e_inner to item at using toks and e2_pos.
+    Set e_empty to e_inner is equal to ")".
+    If e_empty:
+      Set next_e to else_pos plus 3.
+      return {"out": acc2, "next": next_e}.
+    Set eb to emit stmt from using toks and else_pos and state and pad2.
+    Set eb_out to eb["out"].
+    Set o_line to text together using pad and "Otherwise:".
+    Set acc3 to join stmt lines using acc2 and o_line.
+    Set acc4 to join stmt lines using acc3 and eb_out.
+    Set next_f to eb["next"].
+    return {"out": acc4, "next": next_f}.
+  Set dead to halt using "ClearText target cannot express statement".
+  return {"out": "", "next": pos}.
+
+To emit stmt text:
+  expect stmt_sexpr as string.
+  expect pad as string.
+  Set toks to sexpr tokens using stmt_sexpr.
+  Set state to {"n": 0, "indent": pad}.
+  Set r to emit stmt from using toks and 0 and state and pad.
+  return r["out"].
