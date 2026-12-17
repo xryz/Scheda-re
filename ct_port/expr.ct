@@ -1,0 +1,414 @@
+using core.
+using reverse.
+use syntax.
+use lexer.
+
+Export parse expr text.
+Export node type.
+
+To token text:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set n to length of using toks.
+  If at least using pos and n:
+    return "".
+  return item at using toks and pos.
+
+To rt name:
+  expect t as string.
+  If t is equal to "boolean":
+    return "bool".
+  If t is equal to "unknown":
+    return "int32".
+  return t.
+
+To resolved name:
+  expect t as string.
+  If t is equal to "bool":
+    return "boolean".
+  return t.
+
+To is float type:
+  expect t as string.
+  Set head to slice of using t and 0 and 5.
+  return head is equal to "float".
+
+To bits of type:
+  expect t as string.
+  If t is equal to "bool":
+    return 1.
+  If t is equal to "int8":
+    return 8.
+  If t is equal to "uint8":
+    return 8.
+  If t is equal to "int16":
+    return 16.
+  If t is equal to "uint16":
+    return 16.
+  If t is equal to "int32":
+    return 32.
+  If t is equal to "uint32":
+    return 32.
+  If t is equal to "int64":
+    return 64.
+  If t is equal to "uint64":
+    return 64.
+  If t is equal to "float32":
+    return 32.
+  If t is equal to "float64":
+    return 64.
+  return 32.
+
+To signed type:
+  expect t as string.
+  If t is equal to "bool":
+    return true.
+  Set head to slice of using t and 0 and 3.
+  return head is equal to "int".
+
+To int type of:
+  expect bits as number.
+  If bits is equal to 8:
+    return "int8".
+  If bits is equal to 16:
+    return "int16".
+  If bits is equal to 32:
+    return "int32".
+  return "int64".
+
+To uint type of:
+  expect bits as number.
+  If bits is equal to 8:
+    return "uint8".
+  If bits is equal to 16:
+    return "uint16".
+  If bits is equal to 32:
+    return "uint32".
+  return "uint64".
+
+To promote type:
+  expect a as string.
+  expect b as string.
+  Set a2 to rt name using a.
+  Set b2 to rt name using b.
+  Set af to is float type using a2.
+  Set bf to is float type using b2.
+  Set any_float to either using af and bf.
+  If any_float:
+    If a2 is equal to "float64":
+      return "float64".
+    If b2 is equal to "float64":
+      return "float64".
+    return "float32".
+  Set aw to bits of type using a2.
+  Set bw to bits of type using b2.
+  Set sa to signed type using a2.
+  Set sb to signed type using b2.
+  If aw is equal to bw:
+    Set both_signed to both using sa and sb.
+    If both_signed:
+      return int type of using aw.
+    return uint type of using bw.
+  If aw is greater than bw:
+    If sa:
+      return resolved name using a2.
+    return uint type of using aw.
+  If sb:
+    return resolved name using b2.
+  return uint type of using bw.
+
+To c precedence:
+  expect tok as string.
+  If tok is equal to "||":
+    return 1.
+  If tok is equal to "&&":
+    return 2.
+  If tok is equal to "|":
+    return 3.
+  If tok is equal to "^":
+    return 4.
+  If tok is equal to "&":
+    return 5.
+  If tok is equal to "==":
+    return 6.
+  If tok is equal to "!=":
+    return 6.
+  If tok is equal to "<":
+    return 7.
+  If tok is equal to ">":
+    return 7.
+  If tok is equal to "<=":
+    return 7.
+  If tok is equal to ">=":
+    return 7.
+  If tok is equal to "<<":
+    return 8.
+  If tok is equal to ">>":
+    return 8.
+  If tok is equal to "+":
+    return 9.
+  If tok is equal to "-":
+    return 9.
+  If tok is equal to "*":
+    return 10.
+  If tok is equal to "/":
+    return 10.
+  If tok is equal to "%":
+    return 10.
+  return 0.
+
+To node type:
+  expect node as string.
+  Set sp to find text using node and " ".
+  If sp is less than 1:
+    return "unknown".
+  return slice of using node and 1 and sp.
+
+To is comparison op:
+  expect op as string.
+  If op is equal to "==":
+    return true.
+  If op is equal to "!=":
+    return true.
+  If op is equal to "<":
+    return true.
+  If op is equal to ">":
+    return true.
+  If op is equal to "<=":
+    return true.
+  If op is equal to ">=":
+    return true.
+  return false.
+
+To binary result_type:
+  expect op as string.
+  expect lt as string.
+  expect rt as string.
+  Set cmp to is comparison op using op.
+  If cmp:
+    return "boolean".
+  Set is_and to op is equal to "&&".
+  Set is_or to op is equal to "||".
+  Set logical to either using is_and and is_or.
+  If logical:
+    return "int32".
+  Set is_shl to op is equal to "<<".
+  Set is_shr to op is equal to ">>".
+  Set shift to either using is_shl and is_shr.
+  If shift:
+    return promote type using lt and "int32".
+  return promote type using lt and rt.
+
+To make binary node:
+  expect op as string.
+  expect left as string.
+  expect right as string.
+  Set lt to node type using left.
+  Set rt to node type using right.
+  Set result_type to binary result_type using op and lt and rt.
+  Set a to text together using "(" and result_type.
+  Set b to text together using a and " bin ".
+  Set c to text together using b and op.
+  Set d to text together using c and " ".
+  Set e to text together using d and left.
+  Set f to text together using e and " ".
+  Set g to text together using f and right.
+  return text together using g and ")".
+
+To make unary node:
+  expect op as string.
+  expect result_type as string.
+  expect operand as string.
+  Set a to text together using "(" and result_type.
+  Set b to text together using a and " un ".
+  Set c to text together using b and op.
+  Set d to text together using c and " ".
+  Set e to text together using d and operand.
+  return text together using e and ")".
+
+To make ref node:
+  expect t as string.
+  expect name as string.
+  Set a to text together using "(" and t.
+  Set b to text together using a and " ref ".
+  Set c to text together using b and name.
+  return text together using c and ")".
+
+To make int node:
+  expect text as string.
+  Set a to text together using "(int32 int " and text.
+  return text together using a and ")".
+
+To make float node:
+  expect text as string.
+  Set a to text together using "(float64 float " and text.
+  return text together using a and ")".
+
+To make call node:
+  expect name as string.
+  expect args_text as string.
+  Set a to text together using "(unknown call " and name.
+  Set b to text together using a and args_text.
+  return text together using b and ")".
+
+To parse args from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to ")":
+    Set nxt to pos plus 1.
+    return {"args": "", "next": nxt}.
+  Set arg_r to parse binary from using toks and pos and 0 and types.
+  Set arg to arg_r["node"].
+  Set after to arg_r["next"].
+  Set sep to token text using toks and after.
+  If sep is equal to ",":
+    Set rest_pos to after plus 1.
+    Set rest_r to parse args from using toks and rest_pos and types.
+    Set rest_args to rest_r["args"].
+    Set head to text together using " " and arg.
+    Set joined to text together using head and rest_args.
+    Set next_pos to rest_r["next"].
+    return {"args": joined, "next": next_pos}.
+  Set ok to sep is equal to ")".
+  If negate using ok:
+    Set dead to halt using "expected comma or close paren in call".
+  Set head to text together using " " and arg.
+  Set next_pos to after plus 1.
+  return {"args": head, "next": next_pos}.
+
+To parse call from:
+  expect toks as iterable[string].
+  expect paren_pos as number.
+  expect name as string.
+  expect types as object.
+  Set start to paren_pos plus 1.
+  Set args_r to parse args from using toks and start and types.
+  Set args_text to args_r["args"].
+  Set node to make call node using name and args_text.
+  Set after to args_r["next"].
+  return {"node": node, "next": after}.
+
+To parse primary from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "":
+    Set dead to halt using "unexpected end of expression".
+  Set nxt to pos plus 1.
+  Set result to {"node": "", "next": nxt}.
+  If tok is equal to "(":
+    Set inner_r to parse binary from using toks and nxt and 0 and types.
+    Set node to inner_r["node"].
+    Set close_pos to inner_r["next"].
+    Set close_tok to token text using toks and close_pos.
+    Set ok_close to close_tok is equal to ")".
+    If negate using ok_close:
+      Set dead to halt using "expected close paren".
+    Set after to close_pos plus 1.
+    Set result to {"node": node, "next": after}.
+  Otherwise:
+    Set first to slice of using tok and 0 and 1.
+    Set code to character code using first.
+    Set is_digit to is digit code using code.
+    If is_digit:
+      Set dot to text contains using tok and ".".
+      If dot:
+        Set value to number value using tok.
+        Set text to text of using value.
+        Set node to make float node using text.
+        Set result to {"node": node, "next": nxt}.
+      Otherwise:
+        Set value to integer value using tok.
+        Set text to text of using value.
+        Set node to make int node using text.
+        Set result to {"node": node, "next": nxt}.
+    Otherwise:
+      Set letter to is letter code using code.
+      Set under to code is equal to 95.
+      Set ident_start to either using letter and under.
+      If ident_start:
+        Set after_tok to token text using toks and nxt.
+        If after_tok is equal to "(":
+          Set call_r to parse call from using toks and nxt and tok and types.
+          Set result to {"node": call_r["node"], "next": call_r["next"]}.
+        Otherwise:
+          Set ty to map get using types and tok and "unknown".
+          Set node to make ref node using ty and tok.
+          Set result to {"node": node, "next": nxt}.
+      Otherwise:
+        Set dead to halt using "unexpected token in expression".
+  return result.
+
+To parse unary from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  Set nxt to pos plus 1.
+  Set is_minus to tok is equal to "-".
+  If is_minus:
+    Set inner_r to parse unary from using toks and nxt and types.
+    Set operand to inner_r["node"].
+    Set after to inner_r["next"].
+    Set result_type to node type using operand.
+    Set node to make unary node using "-" and result_type and operand.
+    return {"node": node, "next": after}.
+  Set is_bang to tok is equal to "!".
+  If is_bang:
+    Set inner_r to parse unary from using toks and nxt and types.
+    Set operand to inner_r["node"].
+    Set after to inner_r["next"].
+    Set node to make unary node using "!" and "int32" and operand.
+    return {"node": node, "next": after}.
+  Set is_tilde to tok is equal to "~".
+  If is_tilde:
+    Set inner_r to parse unary from using toks and nxt and types.
+    Set operand to inner_r["node"].
+    Set after to inner_r["next"].
+    Set operand_type to node type using operand.
+    Set result_type to promote type using operand_type and "int32".
+    Set node to make unary node using "~" and result_type and operand.
+    return {"node": node, "next": after}.
+  Set r to parse primary from using toks and pos and types.
+  return {"node": r["node"], "next": r["next"]}.
+
+To binary loop:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect min_prec as number.
+  expect left as string.
+  expect types as object.
+  Set op to token text using toks and pos.
+  Set prec to c precedence using op.
+  If prec is equal to 0:
+    return {"node": left, "next": pos}.
+  Set low to prec is less than min_prec.
+  If low:
+    return {"node": left, "next": pos}.
+  Set op_pos to pos plus 1.
+  Set next_min to prec plus 1.
+  Set right_r to parse binary from using toks and op_pos and next_min and types.
+  Set right_node to right_r["node"].
+  Set after to right_r["next"].
+  Set joined to make binary node using op and left and right_node.
+  return binary loop using toks and after and min_prec and joined and types.
+
+To parse binary from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect min_prec as number.
+  expect types as object.
+  Set first_r to parse unary from using toks and pos and types.
+  Set left to first_r["node"].
+  Set after to first_r["next"].
+  return binary loop using toks and after and min_prec and left and types.
+
+To parse expr text:
+  expect tokens_text as string.
+  expect types as object.
+  Set toks to split text using tokens_text and " ".
+  Set r to parse binary from using toks and 0 and 0 and types.
+  return r["node"].

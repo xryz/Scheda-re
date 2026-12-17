@@ -99,6 +99,67 @@ def check_lexer(ct_path: str, verbose: bool = False) -> tuple[int, int]:
     return passed, failed
 
 
+def _sexpr(n):
+    from cleartext_re.ir import (IRBinary, IRFloat, IRInteger, RECall, REBinary,
+                                 REReference, REUnary)
+    t = n.resolved_type
+    if isinstance(n, IRInteger):
+        return f"({t} int {n.value})"
+    if isinstance(n, IRFloat):
+        return f"({t} float {n.value})"
+    if isinstance(n, REReference):
+        return f"({t} ref {n.name})"
+    if isinstance(n, REUnary):
+        return f"({t} un {n.operator} {_sexpr(n.operand)})"
+    if isinstance(n, (IRBinary, REBinary)):
+        return f"({t} bin {n.operator} {_sexpr(n.left)} {_sexpr(n.right)})"
+    if isinstance(n, RECall):
+        return f"({t} call {n.name}" + "".join(" " + _sexpr(a) for a in n.args) + ")"
+    raise TypeError(type(n))
+
+
+EXPR_CASES = [
+    ("1 + 2 * 3", {}), ("(1 + 2) * 3", {}), ("a - b - 1", None),
+    ("a + b * 2 - 1", None), ("a < b", None), ("a == b && a != 0", None),
+    ("a << 2 + 1", None), ("~a", None), ("-a", None), ("!a", None),
+    ("a % 3 | b & 1 ^ 2", None), ("u + a", None), ("x * a + 1.5", None),
+    ("f(a, b + 1, 2)", None), ("g(1)", None), ("g()", None), ("a", None),
+    ("1.5", {}), ("0x1f + 1", {}), ("- -a", None), ("p", None),
+    ("c + c", None), ("u + 1", None), ("flag", None), ("1 < 2 == 1", {}),
+]
+EXPR_ENV = {"a": "int32", "b": "int32", "u": "uint32", "x": "float64",
+            "c": "int16", "flag": "boolean"}
+
+
+def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re.from_c import P, tokenize
+    from cleartext_re.ir import type_from_resolved
+    ns = load_ct_module(ct_path)
+    fn = ns["parse_expr_text"]
+    env = EXPR_ENV
+    passed = failed = 0
+    for expr, case_env in EXPR_CASES:
+        e_env = env if case_env is None else case_env
+        toks = " ".join(tok.text for tok in tokenize(expr))
+        p = P(expr, tokenize(expr))
+        p.types = {k: type_from_resolved(v) for k, v in e_env.items()}
+        try:
+            want = _sexpr(p.expr())
+        except Exception as exc:  # noqa: BLE001
+            want = f"ERR {type(exc).__name__}"
+        try:
+            got = fn(toks, dict(e_env))
+        except Exception as exc:  # noqa: BLE001
+            got = f"ERR {type(exc).__name__}"
+        if got == want:
+            passed += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH expr {expr!r}: ct={got!r} py={want!r}")
+    return passed, failed
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0
