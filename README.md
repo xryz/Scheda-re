@@ -227,3 +227,12 @@ python3 ct_port_harness.py ct_port/syntax.ct
 - Core question answered: the ClearText core compiles **only to Python** (`PythonBackend`,
   `compile`, `transpile-python`; no C/Zig backend exists). `emit_c.py` / `emit_zig.py` live in
   cleartext-re against the RE-extended IR; C/Zig from the core IR would be a new extension.
+
+## `.ct` port: casts and `continue` (2026-12-17)
+
+- `ct_port/expr.ct`: casts `(T)x` (type parse from `types.ct`; pointer casts refused) —
+  `check_expr` **30/30 equal**.
+- `ct_port/stmts.ct`: `continue;` with the same refusals as Python (`for`-lowered and
+  `do/while` refuse; plain `while` accepts) using reserved `__for` / `__do` depth keys in the
+  `types` map — `check_stmts` **29/29 equal**.
+- Still not ported: pointers, arrays, structs, ternary.

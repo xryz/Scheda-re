@@ -113,6 +113,9 @@ def _sexpr(n):
         return f"({t} ref {n.name})"
     if isinstance(n, REUnary):
         return f"({t} un {n.operator} {_sexpr(n.operand)})"
+    from cleartext_re.ir import RECast
+    if isinstance(n, RECast):
+        return f"({t} cast {_sexpr(n.operand)})"
     if isinstance(n, (IRBinary, REBinary)):
         return f"({t} bin {n.operator} {_sexpr(n.left)} {_sexpr(n.right)})"
     if isinstance(n, RECall):
@@ -128,6 +131,8 @@ EXPR_CASES = [
     ("f(a, b + 1, 2)", None), ("g(1)", None), ("g()", None), ("a", None),
     ("1.5", {}), ("0x1f + 1", {}), ("- -a", None), ("p", None),
     ("c + c", None), ("u + 1", None), ("flag", None), ("1 < 2 == 1", {}),
+    ("(int)a + 1", None), ("(unsigned int)a << 1", None), ("(double)a + x", None),
+    ("(char)a", None), ("(int *)a", None),
 ]
 EXPR_ENV = {"a": "int32", "b": "int32", "u": "uint32", "x": "float64",
             "c": "int16", "flag": "boolean"}
@@ -223,6 +228,9 @@ STMT_CASES = [
     "int x = 0; switch (a) { case 1: return 5; } return x;",
     "while (a > 0) { break; } return a;",
     "int x = 0; switch (a) { case 1: x = 1; case 2: x = 2; } return x;",
+    "int i = 0; while (i < 5) { i++; if (i == 3) { continue; } } return i;",
+    "int s = 0; for (int i = 0; i < 5; i++) { if (i == 2) { continue; } s += i; } return s;",
+    "int i = 0; do { i++; if (i == 1) { continue; } } while (i < 3); return i;",
 ]
 
 
@@ -233,9 +241,11 @@ def _stmt_block_sx(body):
 
 
 def _stmt_sx(s):
-    from cleartext_re.ir import IRIf, IRReturn, REAssign, REBreak, REDoWhile, REWhile
+    from cleartext_re.ir import IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile, REWhile
     if isinstance(s, REBreak):
         return "(break)"
+    if isinstance(s, REContinue):
+        return "(continue)"
     if isinstance(s, REDoWhile):
         return f"(do {_sexpr(s.condition)} {_stmt_block_sx(s.body)})"
     if isinstance(s, IRReturn):

@@ -2,6 +2,7 @@ using core.
 using reverse.
 use syntax.
 use tokens.
+use types.
 use lexer.
 
 Export parse expr text.
@@ -194,6 +195,14 @@ To binary result_type:
     return promote type using lt and "int32".
   return promote type using lt and rt.
 
+To make cast node:
+  expect ty as string.
+  expect operand as string.
+  Set a to text together using "(" and ty.
+  Set b to text together using a and " cast ".
+  Set c to text together using b and operand.
+  return text together using c and ")".
+
 To make binary node:
   expect op as string.
   expect left as string.
@@ -295,15 +304,37 @@ To parse primary from:
   Set nxt to pos plus 1.
   Set result to {"node": "", "next": nxt}.
   If tok is equal to "(":
-    Set inner_r to parse binary from using toks and nxt and 0 and types.
-    Set node to inner_r["node"].
-    Set close_pos to inner_r["next"].
-    Set close_tok to token text using toks and close_pos.
-    Set ok_close to close_tok is equal to ")".
-    If negate using ok_close:
-      Set dead to halt using "expected close paren".
-    Set after to close_pos plus 1.
-    Set result to {"node": node, "next": after}.
+    Set second to token text using toks and nxt.
+    Set maybe_type to is type word using second.
+    If maybe_type:
+      Set type_r to parse type from using toks and nxt.
+      Set cast_ty to type_r["type"].
+      Set ty_len to length of using cast_ty.
+      Set last_pos to ty_len minus 1.
+      Set last_char to slice of using cast_ty and last_pos and ty_len.
+      If last_char is equal to "*":
+        Set dead to halt using "pointer casts are not lifted".
+      Set close_pos to type_r["next"].
+      Set close_tok to token text using toks and close_pos.
+      Set ok_cast to close_tok is equal to ")".
+      If negate using ok_cast:
+        Set dead to halt using "expected close paren after cast".
+      Set after_close to close_pos plus 1.
+      Set operand_r to parse unary from using toks and after_close and types.
+      Set operand to operand_r["node"].
+      Set cast_after to operand_r["next"].
+      Set node to make cast node using cast_ty and operand.
+      Set result to {"node": node, "next": cast_after}.
+    Otherwise:
+      Set inner_r to parse binary from using toks and nxt and 0 and types.
+      Set node to inner_r["node"].
+      Set close_pos to inner_r["next"].
+      Set close_tok to token text using toks and close_pos.
+      Set ok_close to close_tok is equal to ")".
+      If negate using ok_close:
+        Set dead to halt using "expected close paren".
+      Set after to close_pos plus 1.
+      Set result to {"node": node, "next": after}.
   Otherwise:
     Set first to slice of using tok and 0 and 1.
     Set code to character code using first.

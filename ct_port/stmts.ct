@@ -406,7 +406,11 @@ To parse do from:
   expect pos as number.
   expect types as object.
   Set start to pos plus 1.
+  Set old_do to map get using types and "__do" and 0.
+  Set new_do to old_do plus 1.
+  Set marked_do to map put using types and "__do" and new_do.
   Set body_r to block or stmt from using toks and start and types.
+  Set restored_do to map put using types and "__do" and old_do.
   Set body_text to body_r["stmt"].
   Set wpos to body_r["next"].
   Set wnext to take token using toks and wpos and "while".
@@ -463,7 +467,11 @@ To parse for from:
     Set sr2 to parse simple stmt from using toks and semi_next and types and ")".
     Set step_text to sr2["stmt"].
     Set body_start to sr2["next"].
+  Set old_for to map get using types and "__for" and 0.
+  Set new_for to old_for plus 1.
+  Set marked_for to map put using types and "__for" and new_for.
   Set body_r to block or stmt from using toks and body_start and types.
+  Set restored_for to map put using types and "__for" and old_for.
   Set body_text to body_r["stmt"].
   Set after_body to body_r["next"].
   Set loop_block to body_text.
@@ -509,7 +517,17 @@ To parse stmt from:
     Set after_break to take token using toks and pos1b and ";".
     return {"stmt": "(break)", "next": after_break}.
   If tok is equal to "continue":
-    Set dead to halt using "continue not ported".
+    Set fd to map get using types and "__for" and 0.
+    Set in_for to fd is greater than 0.
+    If in_for:
+      Set dead to halt using "continue inside a for-lowered loop".
+    Set dd to map get using types and "__do" and 0.
+    Set in_do to dd is greater than 0.
+    If in_do:
+      Set dead to halt using "continue inside do/while".
+    Set pos1c to pos plus 1.
+    Set after_cont to take token using toks and pos1c and ";".
+    return {"stmt": "(continue)", "next": after_cont}.
   If tok is equal to "{":
     Set start to pos plus 1.
     Set r to parse stmts from using toks and start and types.
