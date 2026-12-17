@@ -367,6 +367,45 @@ def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
     return matched, failed, unported
 
 
+def check_emit_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re.emit_ct import _CtEmitter
+    from cleartext_re.from_c import P, tokenize
+    from cleartext_re.ir import Type, UnsafeConstruct, type_from_resolved
+    ns = load_ct_module(ct_path)
+    fn = ns["emit_expr_text"]
+    env = EXPR_ENV
+    passed = failed = 0
+    for expr, case_env in EXPR_CASES:
+        e_env = env if case_env is None else case_env
+        p = P(expr, tokenize(expr))
+        p.types = {k: (type_from_resolved(v) or Type(v, 0)) for k, v in e_env.items()}
+        try:
+            node = p.expr()
+            sexpr = _sexpr(node)
+        except Exception:  # noqa: BLE001 - parser refuses the source expression
+            continue
+        try:
+            em = _CtEmitter(None)
+            em._indent = 0
+            em._pre = []
+            text = em.expr(node, 0)
+            want = ("\n".join(em._pre), text)
+        except UnsafeConstruct:
+            want = "ERR"
+        try:
+            r = fn(sexpr, "")
+            got = (r["pre"], r["text"])
+        except Exception:  # noqa: BLE001
+            got = "ERR"
+        if got == want:
+            passed += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH emit {expr!r}: ct={got!r} py={want!r}")
+    return passed, failed
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0

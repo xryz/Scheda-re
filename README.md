@@ -293,3 +293,14 @@ python3 ct_port_harness.py ct_port/syntax.ct
 - `ct_port_harness.py` `check_func`: **31/31 example functions equal, 0 unported** (was 29/31,
   2 unported). The `.ct` port of the front-end now matches the Python parser on every example
   function (lexer 32/32, syntax 63/63, expr 40/40, stmts 35/35, types 26/26 non-struct, func 31/31).
+
+
+## `.ct` port: emit side — expression emitter (2026-12-17)
+
+- `ct_port/emit_expr.ct` — ClearText emitter over the S-expression AST: S-expression tokeniser
+  (`sexpr tokens`), `emit node from` (literals, refs, binaries with phrase/level tables, calls
+  with `using … and …` and `ct_name`), `emit operand from` (precedence hoisting to `Set tmp_N to …`
+  lines, counter and indent in a state map), `emit expr text` -> `{"pre", "text"}`.
+  Refusals mirror `emit_ct`: unknown operator, integer `/`, zero-arg calls, unary/unsupported nodes.
+- `ct_port_harness.py` `check_emit_expr`: **36/36 equal** to Python `_CtEmitter.expr` (pre lines
+  and text, including refusal cases). 65 tests green.

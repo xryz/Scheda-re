@@ -1,0 +1,173 @@
+using core.
+using reverse.
+use syntax.
+
+Export emit expr text.
+Export sexpr tokens.
+
+To join token to:
+  expect joined as string.
+  expect tok as string.
+  Set empty to joined is equal to "".
+  If empty:
+    return tok.
+  Set spaced to text together using joined and " ".
+  return text together using spaced and tok.
+
+To join lines:
+  expect a as string.
+  expect b as string.
+  Set ae to a is equal to "".
+  If ae:
+    return b.
+  Set be to b is equal to "".
+  If be:
+    return a.
+  Set nl to text together using a and "\n".
+  return text together using nl and b.
+
+To sexpr tokens:
+  expect s as string.
+  Set a to replace text using s and "(" and " ( ".
+  Set b to replace text using a and ")" and " ) ".
+  Set raw to split text using b and " ".
+  Set joined to "".
+  Repeat for each tok in raw:
+    Set empty to tok is equal to "".
+    If negate using empty:
+      Set joined to join token to using joined and tok.
+  return split text using joined and " ".
+
+To emit call args from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect acc as string.
+  Set tok to item at using toks and pos.
+  Set done to tok is equal to ")".
+  If done:
+    Set after to pos plus 1.
+    return {"args": acc, "next": after}.
+  Set r to emit node from using toks and pos and state and 0.
+  Set arg_text to r["text"].
+  Set next to r["next"].
+  Set new_acc to arg_text.
+  Set empty_acc to acc is equal to "".
+  If negate using empty_acc:
+    Set sp to text together using acc and " and ".
+    Set new_acc to text together using sp and arg_text.
+  return emit call args from using toks and next and state and new_acc.
+
+To emit node from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect need as number.
+  Set n1 to pos plus 1.
+  Set n2 to pos plus 2.
+  Set typ to item at using toks and n1.
+  Set kind to item at using toks and n2.
+  Set n3 to pos plus 3.
+  Set atom to item at using toks and n3.
+  Set leaf to false.
+  Set is_int to kind is equal to "int".
+  If is_int:
+    Set leaf to true.
+  Set is_float to kind is equal to "float".
+  If is_float:
+    Set leaf to true.
+  Set is_bool to kind is equal to "bool".
+  If is_bool:
+    Set leaf to true.
+  Set is_ref to kind is equal to "ref".
+  If is_ref:
+    Set leaf to true.
+  If leaf:
+    Set lnxt to pos plus 5.
+    return {"pre": "", "text": atom, "next": lnxt, "level": 99}.
+  Set is_bin to kind is equal to "bin".
+  If is_bin:
+    Set lvl to level of operator using atom.
+    Set no_phrase to lvl is equal to 99.
+    If no_phrase:
+      Set dead to halt using "operator has no ClearText phrase".
+    Set div_op to atom is equal to "/".
+    If div_op:
+      Set thead to slice of using typ and 0 and 5.
+      Set is_fl to thead is equal to "float".
+      If negate using is_fl:
+        Set dead to halt using "integer division cannot be ClearText".
+    Set left_pos to pos plus 4.
+    Set left to emit operand from using toks and left_pos and state and lvl.
+    Set lnext to left["next"].
+    Set rneed to lvl plus 1.
+    Set right to emit operand from using toks and lnext and state and rneed.
+    Set pre to join lines using left["pre"] and right["pre"].
+    Set phr to phrase for operator using atom.
+    Set a to text together using left["text"] and phr.
+    Set text to text together using a and right["text"].
+    Set close to right["next"].
+    Set after to close plus 1.
+    return {"pre": pre, "text": text, "next": after, "level": lvl}.
+  Set is_call to kind is equal to "call".
+  If is_call:
+    Set args_start to pos plus 4.
+    Set close_tok to item at using toks and args_start.
+    Set empty_args to close_tok is equal to ")".
+    If empty_args:
+      Set dead to halt using "zero-argument call has no ClearText phrase".
+    Set ar to emit call args from using toks and args_start and state and "".
+    Set args_text to ar["args"].
+    Set after_call to ar["next"].
+    Set cname to ct name using atom.
+    Set a to text together using cname and " using ".
+    Set text to text together using a and args_text.
+    return {"pre": "", "text": text, "next": after_call, "level": 99}.
+  Set dead to halt using "ClearText target cannot express node".
+  return {"pre": "", "text": "", "next": pos, "level": 99}.
+
+To emit operand from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect need as number.
+  Set n2 to pos plus 2.
+  Set kind to item at using toks and n2.
+  Set is_bin to kind is equal to "bin".
+  Set hoist to false.
+  Set lvl to 99.
+  If is_bin:
+    Set n3 to pos plus 3.
+    Set op to item at using toks and n3.
+    Set lvl to level of operator using op.
+    Set low to lvl is less than need.
+    Set hoist to low.
+  Set result to emit node from using toks and pos and state and need.
+  If hoist:
+    Set inner_text to result["text"].
+    Set inner_pre to result["pre"].
+    Set nxt to result["next"].
+    Set counter to map get using state and "n" and 0.
+    Set newn to counter plus 1.
+    Set marked to map put using state and "n" and newn.
+    Set num_text to text of using newn.
+    Set tmpname to text together using "tmp_" and num_text.
+    Set indent to map get using state and "indent" and "".
+    Set a to text together using indent and "Set ".
+    Set b to text together using a and tmpname.
+    Set c to text together using b and " to ".
+    Set d to text together using c and inner_text.
+    Set line to text together using d and ".".
+    Set pre to join lines using inner_pre and line.
+    Set result to {"pre": pre, "text": tmpname, "next": nxt, "level": lvl}.
+  return result.
+
+To emit expr text:
+  expect sexpr as string.
+  expect indent as string.
+  Set toks to sexpr tokens using sexpr.
+  Set state to {"n": 0, "indent": indent}.
+  Set r to emit node from using toks and 0 and state and 0.
+  Set pre to r["pre"].
+  Set text to r["text"].
+  return {"pre": pre, "text": text}.
