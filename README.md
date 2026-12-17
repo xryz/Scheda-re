@@ -497,3 +497,11 @@ python3 ct_port_harness.py ct_port/syntax.ct
   unaliased locals, which is all the array subset has since pointer types stay refused).
 - Verified via gcc oracle: struct.c 60/60, initlist.c 12/12, initdesig.c 12/12, 0 mismatches.
   `ct_port` parity: expr 36/36, stmt 82/82, tail 29/29, func 29/29. 81 tests green.
+
+
+## `.ct` emitter: struct parameters and returns (2026-12-17)
+
+- Struct types map to ClearText `object` for parameters (`expect p as object.`); struct
+  returns return the record (single-exit init is `{}`). `ct_port` param parsing now handles
+  multi-word types split on the last `~` (struct~Point~p). Verified: point_sum({x:2,y:5}) == 7,
+  make_point(4) == {x:4, y:8}; func parity 29/29. 82 tests green.

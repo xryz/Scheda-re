@@ -89,6 +89,10 @@ To ct type:
                       Otherwise:
                         If name is equal to "uint64":
                           Set result to "integer".
+  Set nlen to length of using name.
+  Set h7 to slice of using name and 0 and 7.
+  If h7 is equal to "struct ":
+    Set result to "object".
   return result.
 
 To is letter code:

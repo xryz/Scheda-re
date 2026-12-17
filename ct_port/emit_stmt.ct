@@ -587,8 +587,18 @@ To emit function text:
     Set pairs to split text using params_tok and ";".
     Repeat for each pair in pairs:
       Set bits to split text using pair and "~".
+      Set np to length of using bits.
+      Set np1 to np minus 1.
+      Set pname to item at using bits and np1.
       Set pty_enc to item at using bits and 0.
-      Set pname to item at using bits and 1.
+      Set more_parts to np is greater than 2.
+      If more_parts:
+        Repeat for each pi in range numbers using 1 and np1:
+          Set is_last_pi to pi is equal to np1.
+          If negate using is_last_pi:
+            Set ppart to item at using bits and pi.
+            Set pty_enc to text together using pty_enc and "~".
+            Set pty_enc to text together using pty_enc and ppart.
       Set pty to decode type token using pty_enc.
       Set pct to ct type using pty.
       Set pbad to pct is equal to "unsupported".
@@ -643,6 +653,9 @@ To emit function text:
     Set is_str to ret_ct is equal to "string".
     If is_str:
       Set init_text to "\"\"".
+    Set is_obj to ret_ct is equal to "object".
+    If is_obj:
+      Set init_text to "{}".
     Set ia to text together using "  Set result to " and init_text.
     Set init_line to text together using ia and ".".
     Set tail_r to emit tail seq from using toks and bstart and state and "  ".

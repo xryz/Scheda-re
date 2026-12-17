@@ -105,6 +105,19 @@ class CtOps(unittest.TestCase):
         for a in (10, -2):
             self.assertEqual(gen(a), 1 + a + 3)
 
+    def test_struct_param_and_return(self):
+        src = ("struct Point { int x; int y; };\n"
+               "int point_sum(struct Point p) { return p.x + p.y; }\n")
+        f = parse_function(src)
+        gen = load(emit(f, "ct"), "point_sum")
+        self.assertEqual(gen({"x": 2, "y": 5}), 7)
+        src2 = ("struct Point { int x; int y; };\n"
+                "struct Point make_point(int a) {\n"
+                "    struct Point p;\n    p.x = a;\n    p.y = a * 2;\n    return p;\n}\n")
+        f2 = parse_function(src2)
+        gen2 = load(emit(f2, "ct"), "make_point")
+        self.assertEqual(gen2(4), {"x": 4, "y": 8})
+
     def test_python_boolops(self):
         from cleartext_re import parse_python_function
         src = ("def pick(a: int, b: int) -> int:\n"

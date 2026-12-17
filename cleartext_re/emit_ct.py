@@ -77,6 +77,8 @@ def ct_type(resolved: str) -> str:
         return "boolean"
     if resolved == "string":
         return "string"
+    if resolved.startswith("struct "):
+        return "object"
     raise UnsafeConstruct(f"ClearText target cannot carry type {resolved!r}")
 
 
