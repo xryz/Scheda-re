@@ -281,3 +281,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
 - `ct_port/stmts.ct`: `struct Point p;` declaration zero `(struct~Point zero)`, field store
   `p.x = e;` (`REFieldAssign`). `check_stmts` **35/35**; `check_func` **29/31 equal, 2 unported**
   (only `initlist.c` and `initdesig.c` — braced initialiser lists — remain).
+
+
+## `.ct` port: braced initialisers — full example parity (2026-12-17)
+
+- `ct_port/stmts.ct`: `parse init list from` / `init items from` — positional, `.field` and
+  `[i]` designated initialisers for structs and arrays; lowers to a flat multi-statement string
+  (zero decl + per-element `(idxassign …)` / `(fieldassign …)`), matching Python's list-of-
+  statements; bounds, unknown field, designator-mismatch and scalar refusals.
+- `ct_port/types.ct`: struct field-name order stored as `struct:Name.n`.
+- `ct_port_harness.py` `check_func`: **31/31 example functions equal, 0 unported** (was 29/31,
+  2 unported). The `.ct` port of the front-end now matches the Python parser on every example
+  function (lexer 32/32, syntax 63/63, expr 40/40, stmts 35/35, types 26/26 non-struct, func 31/31).

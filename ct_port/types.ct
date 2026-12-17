@@ -208,8 +208,12 @@ To parse struct fields from:
   expect pos as number.
   expect env as object.
   expect sname as string.
+  expect names as string.
   Set tok to token text using toks and pos.
   If tok is equal to "}":
+    Set npre to text together using "struct:" and sname.
+    Set nkey to text together using npre and ".n".
+    Set marked_names to map put using env and nkey and names.
     Set after_close to pos plus 1.
     Set semi_next to take token using toks and after_close and ";".
     return {"next": semi_next}.
@@ -223,7 +227,12 @@ To parse struct fields from:
   Set dotted to text together using pre and ".".
   Set fkey to text together using dotted and fname.
   Set marked to map put using env and fkey and fty.
-  return parse struct fields from using toks and semi_next and env and sname.
+  Set new_names to fname.
+  Set have_names to names is equal to "".
+  If negate using have_names:
+    Set spaced to text together using names and " ".
+    Set new_names to text together using spaced and fname.
+  return parse struct fields from using toks and semi_next and env and sname and new_names.
 
 To parse struct defs:
   expect toks as iterable[string].
@@ -245,7 +254,7 @@ To parse struct defs:
   Set marker to text together using "struct:" and sname.
   Set marked to map put using env and marker and "ok".
   Set fields_pos to pos plus 3.
-  Set fr to parse struct fields from using toks and fields_pos and env and sname.
+  Set fr to parse struct fields from using toks and fields_pos and env and sname and "".
   Set after to fr["next"].
   Set rest to parse struct defs using toks and after and env.
   Set next_pos to rest["next"].
