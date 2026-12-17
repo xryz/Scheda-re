@@ -362,3 +362,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
   ints, comparisons/`&&`/`||` as int 0/1, float ops). Pointer binaries and other unported nodes
   refused. `check_emit_py_expr`: **30 matched, 6 unported, 0 mismatches** against Python
   `emit_python._Emitter.expr`.
+
+
+## `.ct` port: Python backend statement emitter (2026-12-17)
+
+- `ct_port/emit_py_stmt.ct` — `emit_python` statement/block emitter in ClearText: return (with
+  `_store` width/wrap rules and int-literal range pass-through), assign (declared pointer null
+  handling), if/otherwise, while, break, continue, fieldassign, idxassign, do-while (while True
+  + break). `check_emit_py_stmt`: **68 matched, 14 unported, 0 mismatches** vs Python
+  `_Emitter.block` (lines and helper flags). 71 tests green. Cells, struct types in statement
+  tokens and ptrassign remain unported.

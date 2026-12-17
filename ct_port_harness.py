@@ -564,6 +564,50 @@ def check_emit_py_expr(ct_path: str, verbose: bool = False) -> tuple[int, int, i
     return matched, failed, unported
 
 
+def check_emit_py_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
+    from types import SimpleNamespace
+    from cleartext_re.emit_python import _Emitter
+    from cleartext_re.from_c import P, tokenize, stmts as parse_stmts
+    from cleartext_re.ir import UnsafeConstruct
+    ns = load_ct_module(ct_path)
+    fn_ct = ns["emit_py_stmt_text"]
+    matched = unported = failed = 0
+    for sn in STMT_CASES:
+        p = P(sn, tokenize(sn))
+        p.types = {}
+        try:
+            body = parse_stmts(p, until="")
+        except Exception:  # noqa: BLE001
+            continue
+        for st in body:
+            try:
+                sexpr = _stmt_sx(st)
+            except Exception:  # noqa: BLE001
+                continue
+            try:
+                fake = SimpleNamespace(return_type=None, body=[], parameters=[],
+                                        symbol_name="f", structs=())
+                em = _Emitter(fake)
+                lines = em.block([st], 1)
+                want = ("\n".join(lines), " ".join(em.helpers))
+            except UnsafeConstruct:
+                want = "ERR"
+            try:
+                r = fn_ct(sexpr, 1)
+                got = (r["out"], r["helpers"])
+            except Exception:  # noqa: BLE001
+                got = "ERR"
+            if got == want:
+                matched += 1
+            elif got == "ERR" and want != "ERR":
+                unported += 1
+            else:
+                failed += 1
+                if verbose or failed <= 5:
+                    print(f"  MISMATCH py stmt {sn!r} [{sexpr[:70]}]: ct={got!r} py={want!r}")
+    return matched, failed, unported
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0

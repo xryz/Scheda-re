@@ -1,0 +1,353 @@
+using core.
+using reverse.
+use emit_expr.
+use emit_py_expr.
+
+Export emit py stmt text.
+
+To py pad:
+  expect level as number.
+  Set out to "".
+  Set any to level is greater than 0.
+  If any:
+    Set idxs to range numbers using 1 and level.
+    Repeat for each i in idxs:
+      Set out to text together using out and "    ".
+  return out.
+
+To py half num:
+  expect bits as number.
+  If bits is equal to 8:
+    return 128.
+  If bits is equal to 16:
+    return 32768.
+  If bits is equal to 32:
+    return 2147483648.
+  return 9223372036854775808.
+
+To py full num:
+  expect bits as number.
+  If bits is equal to 8:
+    return 256.
+  If bits is equal to 16:
+    return 65536.
+  If bits is equal to 32:
+    return 4294967296.
+  return 18446744073709551616.
+
+To py stmt end from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect depth as number.
+  Set tok to item at using toks and pos.
+  Set nd to depth.
+  Set is_open to tok is equal to "(".
+  If is_open:
+    Set nd to depth plus 1.
+  Set is_close to tok is equal to ")".
+  If is_close:
+    Set nd to depth minus 1.
+  Set after to pos plus 1.
+  Set done to nd is equal to 0.
+  If done:
+    return after.
+  return py stmt end from using toks and after and nd.
+
+To py int store:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect target_ty as string.
+  Set bits to py bits of using target_ty.
+  Set ok_bits to bits is greater than 0.
+  Set result to "".
+  If ok_bits:
+    Set head3 to slice of using target_ty and 0 and 3.
+    Set signed to head3 is equal to "int".
+    Set __s1 to pos plus 3.
+    Set atom to item at using toks and __s1.
+    Set v to integer value using atom.
+    Set half to py half num using bits.
+    Set full to py full num using bits.
+    Set hi to half minus 1.
+    Set in_hi to at most using v and hi.
+    If signed:
+      Set lo to 0 minus half.
+      Set in_lo to at least using v and lo.
+      If in_lo:
+        If in_hi:
+          Set result to atom.
+    Otherwise:
+      Set fhi to full minus 1.
+      Set in_fhi to at most using v and fhi.
+      If in_fhi:
+        Set result to atom.
+  return result.
+
+To py store from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect target_ty as string.
+  Set __s2 to pos plus 2.
+  Set kind to item at using toks and __s2.
+  Set is_int to kind is equal to "int".
+  If is_int:
+    Set kept to py int store using toks and pos and target_ty.
+    Set kept_eq to kept is equal to "".
+    Set has_kept to negate using kept_eq.
+    If has_kept:
+      Set lnxt to pos plus 5.
+      return {"text": kept, "next": lnxt}.
+  Set r to emit py node from using toks and pos and state.
+  Set text to r["text"].
+  Set after to r["next"].
+  Set __s3 to pos plus 1.
+  Set ntyp_enc to item at using toks and __s3.
+  Set nty to replace text using ntyp_enc and "~" and " ".
+  Set kind_un to kind is equal to "un".
+  Set kind_bin to kind is equal to "bin".
+  Set arith to either using kind_un and kind_bin.
+  Set same to nty is equal to target_ty.
+  Set keep to both using arith and same.
+  If keep:
+    return {"text": text, "next": after}.
+  Set wrapped to py wrap using text and target_ty.
+  return {"text": wrapped, "next": after}.
+
+To emit py block from:
+  expect toks as iterable[string].
+  expect block_pos as number.
+  expect state as object.
+  expect ind as number.
+  Set cur to block_pos plus 2.
+  Set out to "".
+  Set done to false.
+  Repeat for each step in range numbers using 0 and 5000:
+    Set active to negate using done.
+    If active:
+      Set tok to item at using toks and cur.
+      Set is_close to tok is equal to ")".
+      If is_close:
+        Set done to true.
+      Otherwise:
+        Set r to emit py stmt from using toks and cur and state and ind.
+        Set stmt_out to r["out"].
+        Set next to r["next"].
+        Set empty_out to out is equal to "".
+        If empty_out:
+          Set out to stmt_out.
+        Otherwise:
+          Set nl to text together using out and "\n".
+          Set out to text together using nl and stmt_out.
+        Set cur to next.
+  Set after to cur plus 1.
+  return {"out": out, "next": after}.
+
+To emit py stmt from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect state as object.
+  expect ind as number.
+  Set pad to py pad using ind.
+  Set __s4 to pos plus 1.
+  Set kind to item at using toks and __s4.
+  Set end_pos to py stmt end from using toks and pos and 0.
+  Set is_ret to kind is equal to "return".
+  If is_ret:
+    Set a_pos to pos plus 2.
+    Set a_tok to item at using toks and a_pos.
+    Set bare to a_tok is equal to ")".
+    If bare:
+      Set line to text together using pad and "return None".
+      return {"out": line, "next": end_pos}.
+    Set ty to map get using state and "ret" and "".
+    If ty is equal to "":
+      Set __s5 to pos plus 3.
+      Set tenc to item at using toks and __s5.
+      Set ty to replace text using tenc and "~" and " ".
+    Set sr to py store from using toks and a_pos and state and ty.
+    Set a1 to text together using pad and "return ".
+    Set line to text together using a1 and sr["text"].
+    return {"out": line, "next": end_pos}.
+  Set is_assign to kind is equal to "assign".
+  If is_assign:
+    Set __s6 to pos plus 2.
+    Set mode to item at using toks and __s6.
+    Set __s7 to pos plus 3.
+    Set tyenc to item at using toks and __s7.
+    Set ty to replace text using tyenc and "~" and " ".
+    Set __s8 to pos plus 4.
+    Set name to item at using toks and __s8.
+    Set expr_pos to pos plus 5.
+    Set is_decl to mode is equal to "declared".
+    Set tn to length of using ty.
+    Set tn1 to tn minus 1.
+    Set tlast to slice of using ty and tn1 and tn.
+    Set is_ptr to tlast is equal to "*".
+    Set ptr_decl to both using is_decl and is_ptr.
+    If ptr_decl:
+      Set __s9 to expr_pos plus 2.
+      Set vkind to item at using toks and __s9.
+      Set __s10 to expr_pos plus 3.
+      Set vatom to item at using toks and __s10.
+      Set zkind to vkind is equal to "zero".
+      Set ikind to vkind is equal to "int".
+      Set zval to vatom is equal to "0".
+      Set int_zero to both using ikind and zval.
+      Set is_null to either using zkind and int_zero.
+      Set a1 to text together using pad and name.
+      Set a2 to text together using a1 and " = ".
+      If is_null:
+        Set line to text together using a2 and "None".
+        return {"out": line, "next": end_pos}.
+      Set r to emit py node from using toks and expr_pos and state.
+      Set line to text together using a2 and r["text"].
+      return {"out": line, "next": end_pos}.
+    Set sr to py store from using toks and expr_pos and state and ty.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and " = ".
+    Set line to text together using a2 and sr["text"].
+    return {"out": line, "next": end_pos}.
+  Set is_if to kind is equal to "if".
+  If is_if:
+    Set cond_pos to pos plus 2.
+    Set cr to emit py node from using toks and cond_pos and state.
+    Set cond_text to cr["text"].
+    Set then_pos to cr["next"].
+    Set nind to ind plus 1.
+    Set tb to emit py block from using toks and then_pos and state and nind.
+    Set tb_out to tb["out"].
+    Set pad2 to text together using pad and "    ".
+    Set t_empty to tb_out is equal to "".
+    If t_empty:
+      Set tb_out to text together using pad2 and "pass".
+    Set h1 to text together using pad and "if ".
+    Set h2 to text together using h1 and cond_text.
+    Set head to text together using h2 and ":".
+    Set nl1 to text together using head and "\n".
+    Set out1 to text together using nl1 and tb_out.
+    Set else_pos to tb["next"].
+    Set e2 to else_pos plus 2.
+    Set etok to item at using toks and e2.
+    Set e_empty to etok is equal to ")".
+    If e_empty:
+      Set next_e to else_pos plus 3.
+      return {"out": out1, "next": next_e}.
+    Set eb to emit py block from using toks and else_pos and state and nind.
+    Set eb_out to eb["out"].
+    Set eb_empty to eb_out is equal to "".
+    If eb_empty:
+      Set eb_out to text together using pad2 and "pass".
+    Set eline to text together using pad and "else:".
+    Set nla to text together using out1 and "\n".
+    Set nlb to text together using nla and eline.
+    Set nlc to text together using nlb and "\n".
+    Set out2 to text together using nlc and eb_out.
+    Set next_b to eb["next"].
+    return {"out": out2, "next": next_b}.
+  Set is_while to kind is equal to "while".
+  If is_while:
+    Set cond_pos to pos plus 2.
+    Set cr to emit py node from using toks and cond_pos and state.
+    Set cond_text to cr["text"].
+    Set body_pos to cr["next"].
+    Set nind to ind plus 1.
+    Set bb to emit py block from using toks and body_pos and state and nind.
+    Set bb_out to bb["out"].
+    Set pad2 to text together using pad and "    ".
+    Set b_empty to bb_out is equal to "".
+    If b_empty:
+      Set bb_out to text together using pad2 and "pass".
+    Set h1 to text together using pad and "while ".
+    Set h2 to text together using h1 and cond_text.
+    Set head to text together using h2 and ":".
+    Set nl1 to text together using head and "\n".
+    Set out1 to text together using nl1 and bb_out.
+    return {"out": out1, "next": end_pos}.
+  Set is_break to kind is equal to "break".
+  If is_break:
+    Set line to text together using pad and "break".
+    return {"out": line, "next": end_pos}.
+  Set is_cont to kind is equal to "continue".
+  If is_cont:
+    Set line to text together using pad and "continue".
+    return {"out": line, "next": end_pos}.
+  Set is_field to kind is equal to "fieldassign".
+  If is_field:
+    Set __s11 to pos plus 2.
+    Set tyenc to item at using toks and __s11.
+    Set ty to replace text using tyenc and "~" and " ".
+    Set __s12 to pos plus 3.
+    Set name to item at using toks and __s12.
+    Set __s13 to pos plus 4.
+    Set field to item at using toks and __s13.
+    Set val_pos to pos plus 5.
+    Set sr to py store from using toks and val_pos and state and ty.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and ".".
+    Set a3 to text together using a2 and field.
+    Set a4 to text together using a3 and " = ".
+    Set line to text together using a4 and sr["text"].
+    return {"out": line, "next": end_pos}.
+  Set is_idx to kind is equal to "idxassign".
+  If is_idx:
+    Set __s14 to pos plus 2.
+    Set tyenc to item at using toks and __s14.
+    Set ty to replace text using tyenc and "~" and " ".
+    Set __s15 to pos plus 3.
+    Set name to item at using toks and __s15.
+    Set idx_pos to pos plus 4.
+    Set ir to emit py node from using toks and idx_pos and state.
+    Set idx_text to ir["text"].
+    Set val_pos to ir["next"].
+    Set sr to py store from using toks and val_pos and state and ty.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and "[".
+    Set a3 to text together using a2 and idx_text.
+    Set a4 to text together using a3 and "] = ".
+    Set line to text together using a4 and sr["text"].
+    return {"out": line, "next": end_pos}.
+  Set is_do to kind is equal to "do".
+  If is_do:
+    Set cond_pos to pos plus 2.
+    Set cr to emit py node from using toks and cond_pos and state.
+    Set cond_text to cr["text"].
+    Set body_pos to cr["next"].
+    Set nind to ind plus 1.
+    Set bb to emit py block from using toks and body_pos and state and nind.
+    Set bb_out to bb["out"].
+    Set pad2 to text together using pad and "    ".
+    Set b_empty to bb_out is equal to "".
+    If b_empty:
+      Set bb_out to text together using pad2 and "pass".
+    Set head to text together using pad and "while True:".
+    Set nl1 to text together using head and "\n".
+    Set o1 to text together using nl1 and bb_out.
+    Set i1 to text together using pad2 and "if not (".
+    Set i2 to text together using i1 and cond_text.
+    Set i3 to text together using i2 and "):".
+    Set nl2 to text together using o1 and "\n".
+    Set o2 to text together using nl2 and i3.
+    Set b1 to text together using pad2 and "    ".
+    Set b2 to text together using b1 and "break".
+    Set nl3 to text together using o2 and "\n".
+    Set out to text together using nl3 and b2.
+    return {"out": out, "next": end_pos}.
+  Set dead to halt using "unknown stmt".
+  return {"out": "", "next": end_pos}.
+
+To emit py stmt text:
+  expect stmt_sexpr as string.
+  expect ind as number.
+  Set toks to sexpr tokens using stmt_sexpr.
+  Set state to {"cdiv": 0, "crem": 0, "ret": ""}.
+  Set r to emit py stmt from using toks and 0 and state and ind.
+  Set h_cdiv to map get using state and "cdiv" and 0.
+  Set h_crem to map get using state and "crem" and 0.
+  Set helpers to "".
+  If h_cdiv is greater than 0:
+    Set helpers to "cdiv".
+  If h_crem is greater than 0:
+    Set helpers to text together using helpers and " crem".
+  Set out to r["out"].
+  return {"out": out, "helpers": helpers}.

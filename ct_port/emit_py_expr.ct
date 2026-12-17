@@ -2,6 +2,9 @@ using core.
 using reverse.
 
 Export emit py expr text.
+Export emit py node from.
+Export py wrap.
+Export py bits of.
 
 To py bits of:
   expect ty as string.
