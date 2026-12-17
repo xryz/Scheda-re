@@ -426,3 +426,18 @@ python3 ct_port_harness.py ct_port/syntax.ct
   add/ifelse/struct/nullptr/arrays/div/mod/pointerparam2/switch/pointer (refuses exactly where
   Python refuses); the emitted C compiles with gcc, the Python runs (`add(2,3)=5`). Test
   `test_ct_cli_all_targets`; 75 tests green.
+
+
+## Python front-end: Python -> RE IR -> .ct (2026-12-17)
+
+- `cleartext_re/from_python.py` — `parse_python_function(src)` lifts a Python function (ast)
+  into the same RE IR as the C front-end: annotated parameters/return/locals (`int->int32`,
+  `float->float64`, `bool`, `str`, RE names accepted), constants, names, `+ - * /`
+  (Python `/` is true division -> float64), unary `- !`, comparisons, calls to the function
+  itself or `known_functions`, assignments (incl. annotated and `+= -= *=`), `return`,
+  `if/elif/else`, `while`. Anything else raises `ParseError` (no `for`, `%`, `//`, bitwise,
+  `and`/`or`, chained comparisons, closures, unannotated parameters).
+- So a Python function can now be emitted to `.ct`, Python, C or Zig by the existing emitters.
+  `tests/test_python_frontend.py`: Python -> `.ct` -> core compiler -> run equals the original
+  Python function on add/clamp/scale/is_big/bump/half; Python-target roundtrip too; refusals
+  and `while`-refused-for-ct asserted. 78 tests green.

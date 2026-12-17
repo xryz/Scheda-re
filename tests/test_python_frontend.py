@@ -1,0 +1,84 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from cleartext_re import emit, parse_python_function  # noqa: E402
+from cleartext_re.from_c import ParseError  # noqa: E402
+
+
+CASES = [
+    ("def add(a: int, b: int) -> int:\n    return a + b\n", "add",
+     [(2, 3), (-5, 7), (0, 0)]),
+    ("def clamp(a: int) -> int:\n    if a < 0:\n        return 0\n    elif a > 100:\n        return 100\n    return a\n",
+     "clamp", [(-5,), (0,), (50,), (100,), (101,)]),
+    ("def scale(a: float, k: float) -> float:\n    return a * k\n", "scale",
+     [(2.5, 4.0), (-1.5, 2.0)]),
+    ("def is_big(a: int, b: int) -> bool:\n    return a > b\n", "is_big",
+     [(1, 2), (5, 2)]),
+    ("def bump(a: int) -> int:\n    x: int = a\n    x += 2\n    return x\n", "bump",
+     [(0,), (7,)]),
+    ("def half(a: int) -> float:\n    return a / 2\n", "half", [(3,), (4,)]),
+]
+
+
+def compile_ct(src: str) -> str:
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, "prog.ct")
+        with open(path, "w") as fh:
+            fh.write(src)
+        env = dict(os.environ, PYTHONPATH="/opt/cleartext-core/src")
+        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile", path,
+                            "--stdout"], capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            raise RuntimeError(r.stdout + r.stderr + "\n---\n" + src)
+        return r.stdout
+
+
+def load_fn(py_src: str, name: str):
+    ns = {}
+    exec(compile(py_src, "<gen>", "exec"), ns)
+    return ns[name]
+
+
+class PythonFrontend(unittest.TestCase):
+    def test_python_to_ct_roundtrip(self):
+        for src, name, vectors in CASES:
+            fn = parse_python_function(src)
+            ns = {}
+            exec(src, ns)
+            orig = ns[name]
+            ct = emit(fn, "ct")
+            compiled = compile_ct(ct)
+            gen = load_fn(compiled, name)
+            for args in vectors:
+                self.assertEqual(gen(*args), orig(*args), (name, args, ct))
+            cns = {}
+            exec(compile(emit(fn, "c"), "gen.c", "exec"), {}) if False else None
+            pns = {}
+            exec(compile(emit(fn, "python"), "gen.py", "exec"), pns)
+            for args in vectors:
+                self.assertEqual(pns[name](*args), orig(*args), (name, args))
+
+    def test_refusals(self):
+        with self.assertRaises(ParseError):
+            parse_python_function("def f(a):\n    return a\n")
+        with self.assertRaises(ParseError):
+            parse_python_function("def f(a: int) -> int:\n    for i in range(3):\n        pass\n    return a\n")
+        with self.assertRaises(ParseError):
+            parse_python_function("def f(a: int) -> int:\n    return a % 2\n")
+
+    def test_while_not_emitted_to_ct(self):
+        fn = parse_python_function(
+            "def down(a: int) -> int:\n    while a > 0:\n        a -= 1\n    return a\n")
+        from cleartext_re import UnsafeConstruct
+        with self.assertRaises(UnsafeConstruct):
+            emit(fn, "ct")
+
+
+if __name__ == "__main__":
+    unittest.main()
