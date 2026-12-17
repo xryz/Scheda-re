@@ -335,6 +335,8 @@ def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
 
         def fn_sx(f):
             params = ";".join(f"{p.type_name} {p.name}" for p in f.parameters)
+            if params:
+                params = params.replace(" ", "~")
             part = f"(params {params})" if params else "(params)"
             return f"(fn {f.return_type} {f.source_name} {part} {_stmt_block_sx(f.body)})"
 
@@ -479,6 +481,44 @@ def check_emit_tail(ct_path: str, verbose: bool = False) -> tuple[int, int]:
             failed += 1
             if verbose or failed <= 5:
                 print(f"  MISMATCH tail {name}: ct={got!r} py={want!r}")
+    return passed, failed
+
+
+def check_emit_func(ct_path: str, verbose: bool = False) -> tuple[int, int]:
+    from cleartext_re import parse_function
+    from cleartext_re import emit as emit_ct_entry
+    from cleartext_re.ir import UnsafeConstruct
+    ns = load_ct_module(ct_path)
+    fn_ct = ns["emit_function_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    passed = failed = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+        try:
+            f = parse_function(src)
+        except Exception:  # noqa: BLE001
+            continue
+        params = ";".join(f"{p.type_name} {p.name}" for p in f.parameters)
+        if params:
+            params = params.replace(" ", "~")
+        part = f"(params {params})" if params else "(params)"
+        fn_sexpr = f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} {_stmt_block_sx(f.body)})"
+        try:
+            want = emit_ct_entry(f, "ct")
+        except UnsafeConstruct:
+            want = "ERR"
+        try:
+            got = fn_ct(fn_sexpr)
+        except Exception:  # noqa: BLE001
+            got = "ERR"
+        if got == want:
+            passed += 1
+        else:
+            failed += 1
+            if verbose or failed <= 5:
+                print(f"  MISMATCH emit_fn {name}: ct={got!r} py={want!r}")
     return passed, failed
 
 

@@ -5,6 +5,7 @@ use emit_expr.
 
 Export emit stmt text.
 Export emit tail text.
+Export emit function text.
 Export emit stmt from.
 
 To join stmt lines:
@@ -437,6 +438,105 @@ To emit tail text:
   Set state to {"n": 0, "indent": pad}.
   Set r to emit tail seq from using toks and 2 and state and pad.
   return r["out"].
+
+To decode type token:
+  expect enc as string.
+  return replace text using enc and "~" and " ".
+
+To any top if seq:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set tok to item at using toks and pos.
+  Set done to tok is equal to ")".
+  If done:
+    return false.
+  Set __r1 to pos plus 1.
+  Set kind to item at using toks and __r1.
+  Set is_if to kind is equal to "if".
+  If is_if:
+    return true.
+  Set after to stmt end from using toks and pos and 0.
+  return any top if seq using toks and after.
+
+To emit function text:
+  expect fn_sexpr as string.
+  Set toks to sexpr tokens using fn_sexpr.
+  Set ret_enc to item at using toks and 2.
+  Set name to item at using toks and 3.
+  Set ret to decode type token using ret_enc.
+  Set ret_ct to ct type using ret.
+  Set ret_bad to ret_ct is equal to "unsupported".
+  If ret_bad:
+    Set dead to halt using "ClearText target cannot carry return type".
+  Set header_name to ct name using name.
+  Set h1 to text together using "To " and header_name.
+  Set header_line to text together using h1 and ":".
+  Set hs1 to text together using "using core." and "\n".
+  Set hs2 to text together using hs1 and "\n".
+  Set out to text together using hs2 and header_line.
+  Set params_tok_pos to 6.
+  Set params_tok to item at using toks and params_tok_pos.
+  Set no_params to params_tok is equal to ")".
+  Set close_pos to params_tok_pos.
+  Set expects_out to "".
+  If negate using no_params:
+    Set close_pos to params_tok_pos plus 1.
+    Set pairs to split text using params_tok and ";".
+    Repeat for each pair in pairs:
+      Set bits to split text using pair and "~".
+      Set pty_enc to item at using bits and 0.
+      Set pname to item at using bits and 1.
+      Set pty to decode type token using pty_enc.
+      Set pct to ct type using pty.
+      Set pbad to pct is equal to "unsupported".
+      If pbad:
+        Set dead to halt using "ClearText target cannot carry parameter type".
+      Set a to text together using "  expect " and pname.
+      Set b to text together using a and " as ".
+      Set c to text together using b and pct.
+      Set line to text together using c and ".".
+      Set expects_out to join stmt lines using expects_out and line.
+  Set block_pos to close_pos plus 1.
+  Set has_ret to has return block using toks and block_pos.
+  Set has_ret_b to both using has_ret and true.
+  Set __r2 to block_pos plus 2.
+  Set has_if to any top if seq using toks and __r2.
+  Set has_if_b to both using has_if and true.
+  Set use_tail to both using has_ret_b and has_if_b.
+  Set bstart to block_pos plus 2.
+  Set state to {"n": 0, "indent": "  "}.
+  If use_tail:
+    Set init_text to "0".
+    Set is_num to ret_ct is equal to "number".
+    If is_num:
+      Set init_text to "0.0".
+    Set is_bool to ret_ct is equal to "boolean".
+    If is_bool:
+      Set init_text to "false".
+    Set is_str to ret_ct is equal to "string".
+    If is_str:
+      Set init_text to "\"\"".
+    Set ia to text together using "  Set result to " and init_text.
+    Set init_line to text together using ia and ".".
+    Set tail_r to emit tail seq from using toks and bstart and state and "  ".
+    Set tail_out to tail_r["out"].
+    Set tail_falls to tail_r["falls"].
+    Set falls_b to both using tail_falls and true.
+    If falls_b:
+      Set dead to halt using "function can fall off the end without returning".
+    Set out1 to join stmt lines using out and expects_out.
+    Set out2 to join stmt lines using out1 and init_line.
+    Set out3 to join stmt lines using out2 and tail_out.
+    Set ret_line to "  return result.".
+    Set out4 to join stmt lines using out3 and ret_line.
+    Set nlt to text together using out4 and "\n".
+    return nlt.
+  Set stmts_r to emit stmts seq from using toks and bstart and state and "  ".
+  Set stmts_out to stmts_r["out"].
+  Set out1 to join stmt lines using out and expects_out.
+  Set out2 to join stmt lines using out1 and stmts_out.
+  Set nlt to text together using out2 and "\n".
+  return nlt.
 
 To emit stmt text:
   expect stmt_sexpr as string.

@@ -327,3 +327,16 @@ python3 ct_port_harness.py ct_port/syntax.ct
   and entry `emit tail text`.
 - `ct_port_harness.py` `check_emit_tail`: **29/29 example functions equal** to Python
   `_CtEmitter._emit_tail`; `check_emit_stmt` still 82/82. 67 tests green.
+
+
+## `.ct` port: emit entry — emit_ct complete (2026-12-17)
+
+- `ct_port/emit_stmt.ct` gained `emit function text` (and helpers `decode type token`,
+  `any top if seq`): full `emit_ct` output in ClearText — `using core.` header, `To <name>:`,
+  `expect … as <type>.` lines via `ct type`/`ct name`, return-type and parameter validation,
+  init literal selection (`0`, `0.0`, `false`, `""`), tail vs direct path, trailing newline.
+  `func.ct` now encodes parameter text with `~` so the S-expression is token-parseable.
+- `ct_port_harness.py` `check_emit_func`: **29/29 example functions byte-identical** to Python
+  `emit_ct.emit`. `check_emit_stmt` 82/82, `check_emit_tail` 29/29. **68 tests green**.
+- The `.ct` port now covers the whole extension pipeline: lexer, expr, types, stmts, func,
+  and the `.ct` emitter, each differentially checked against the Python implementation.
