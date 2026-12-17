@@ -19,8 +19,9 @@ parameters the body assigns.
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REIndex,
-    REIndexAssign, REReference, RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
+    RECall, RECast, REAssign, REBinary, REBreak, REDoWhile, REFieldAssign, REFunction,
+    REIndex, REIndexAssign, REReference, RERaw, RETernary, REUnary, REWhile, REZero,
+    IRPropertyAccess,
     UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -83,6 +84,8 @@ class _ZigEmitter:
                 self._scan(s.otherwise_body)
             elif isinstance(s, REWhile):
                 self._scan(s.body)
+            elif isinstance(s, REDoWhile):
+                self._scan(s.body)
 
     # ------------------------------------------------------------------- conversion
     def as_int(self, target: str, value: str) -> str:
@@ -134,6 +137,10 @@ class _ZigEmitter:
             if isinstance(e.index, IRInteger):
                 return f"{coll}[{e.index.value}]"
             return f"{coll}[@as(usize, @intCast({self.expr(e.index)}))]"
+        if isinstance(e, RETernary):
+            cond = self.truthy(e.condition, self.expr(e.condition))
+            return (f"(if ({cond}) {self.expr(e.then_expression)} "
+                    f"else {self.expr(e.otherwise_expression)})")
         if isinstance(e, REZero):
             return f"std.mem.zeroes({zty(e.resolved_type)})"
         if isinstance(e, (IRBinary, REBinary)):
@@ -252,6 +259,12 @@ class _ZigEmitter:
                 idx = (f"{s.index.value}" if isinstance(s.index, IRInteger)
                        else f"@as(usize, @intCast({self.expr(s.index)}))")
                 out.append(f"{pad}{coll}[{idx}] = {self.store(s.value, ty)};")
+            elif isinstance(s, REDoWhile):
+                out.append(f"{pad}while (true) {{")
+                out += self.block(s.body, ind + 1)
+                cond = self.truthy(s.condition, self.expr(s.condition))
+                out.append(f"{pad}    if (!({cond})) break;")
+                out.append(f"{pad}}}")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
         return out

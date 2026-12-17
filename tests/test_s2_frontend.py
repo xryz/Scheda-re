@@ -57,6 +57,21 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(brk, "first_over", 7), 7)
         self.assertEqual(run_py(brk, "first_over", 500), 100)
 
+    def test_ternary(self):
+        src = open(os.path.join(EX, "ternary.c")).read()
+        self.assertEqual(run_py(src, "clamp3", 50), 50)
+        self.assertEqual(run_py(src, "clamp3", 150), 100)
+        self.assertEqual(run_py(src, "clamp3", -5), 0)
+
+    def test_initialiser_lists(self):
+        src = open(os.path.join(EX, "initlist.c")).read()
+        self.assertEqual(run_py(src, "sum_pt", 5), 5 + 2 + 1 + 2 + 3)
+
+    def test_dowhile_runs_once(self):
+        src = open(os.path.join(EX, "dowhile.c")).read()
+        self.assertEqual(run_py(src, "countdown", 3), 3)
+        self.assertEqual(run_py(src, "countdown", 0), 1)
+
     def test_array_index_read_write(self):
         src = open(os.path.join(EX, "arrays.c")).read()
         self.assertEqual(run_py(src, "arr_sum", 1, 2), 8)
@@ -79,7 +94,8 @@ class Frontend(unittest.TestCase):
     @unittest.skipUnless(shutil.which("gcc"), "gcc not available")
     def test_differential_new_examples(self):
         for f in ["forloop.c", "cast.c", "castfloat.c", "compound.c",
-                  "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c"]:
+                  "switch.c", "switchbreak.c", "break.c", "struct.c", "arrays.c",
+                  "ternary.c", "initlist.c", "dowhile.c"]:
             p, fl, sk, n = compare(os.path.join(EX, f))
             self.assertEqual(fl, 0, f)
             self.assertGreater(p, 0, f)

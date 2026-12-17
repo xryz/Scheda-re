@@ -191,6 +191,24 @@ class REBinary(IRNode):
 
 
 @dataclass(frozen=True)
+class RETernary(IRNode):
+    """C `cond ? a : b` — both branches are evaluated lazily in every target."""
+
+    condition: "REExpression"
+    then_expression: "REExpression"
+    otherwise_expression: "REExpression"
+    resolved_type: str
+
+
+@dataclass(frozen=True)
+class REDoWhile(IRNode):
+    """C `do { body } while (cond);` — body runs at least once."""
+
+    condition: "REExpression"
+    body: list["REStatement"] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class RERaw(IRNode):
     """A construct the front-end cannot lift faithfully.
 
@@ -247,6 +265,7 @@ REStatement = (
     | REBreak
     | REFieldAssign
     | REIndexAssign
+    | REDoWhile
     | IRFunction
 )
 REExpression = (
@@ -263,6 +282,7 @@ REExpression = (
     | RERaw
     | REZero
     | REIndex
+    | RETernary
 )
 
 
@@ -404,6 +424,11 @@ def _serialize_statement(node) -> dict:
         return payload
     if isinstance(node, REBreak):
         return _base(node, "re_break")
+    if isinstance(node, REDoWhile):
+        payload = _base(node, "re_do_while")
+        payload["condition"] = _serialize_expression(node.condition)
+        payload["body"] = [_serialize_statement(s) for s in node.body]
+        return payload
     if isinstance(node, REIndexAssign):
         payload = _base(node, "re_index_assign")
         payload["collection"] = _serialize_expression(node.collection)
@@ -467,6 +492,11 @@ def _serialize_expression(node) -> dict:
                 "resolved_type": node.resolved_type}
     if isinstance(node, REZero):
         return {**_base(node, "re_zero"), "resolved_type": node.resolved_type}
+    if isinstance(node, RETernary):
+        return {**_base(node, "re_ternary"), "resolved_type": node.resolved_type,
+                "condition": _serialize_expression(node.condition),
+                "then_expression": _serialize_expression(node.then_expression),
+                "otherwise_expression": _serialize_expression(node.otherwise_expression)}
     if isinstance(node, REIndex):
         return {**_base(node, "re_index"), "resolved_type": node.resolved_type,
                 "collection": _serialize_expression(node.collection),
@@ -477,7 +507,7 @@ def _serialize_expression(node) -> dict:
 __all__ = [
     "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
     "REReference", "REFunction", "REBreak", "REFieldAssign", "REIndex", "REIndexAssign",
-    "REZero", "REStatement",
+    "RETernary", "REDoWhile", "REZero", "REStatement",
     "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",
     "type_from_resolved",

@@ -52,13 +52,14 @@ chosen from a body scan and mutated parameters copied to locals. Front-end now p
 variable or literal discriminant, `break`/`return`-terminated cases, fallthrough refused) and
 `break;` (`REBreak`), `struct` definitions with scalar fields — field read (`IRPropertyAccess`),
 field store (`REFieldAssign`), zero-initialised locals (`REZero`), definitions emitted by all
-three backends; constant-size local arrays with index read/write (`REIndex`, `REIndexAssign`).
-Not lifted yet: pointers (refused with a diagnostic), struct/array initialiser lists,
-struct params/returns. `REAssign` gained `declared` so a C emitter
+three backends; constant-size local arrays with index read/write (`REIndex`, `REIndexAssign`), ternary
+(`RETernary`), `do/while` (`REDoWhile`), positional braced initialiser lists for structs and
+arrays (lowered to zero-init + per-field/index stores). Not lifted yet: pointers (refused with
+a diagnostic), designated initialisers, struct params/returns. `REAssign` gained `declared` so a C emitter
 declares only on the first store. Differential results: 11 examples, 0 mismatches on both
 harnesses (60/60 add/div/mod/bits/logic/compound, 19/19 ifelse, 15/15 cast/wrapu, 18-19 fact/forloop
 with one timeout-skip; div/mod by zero: C SIGFPE, Zig panic — both abort, counted equal).
-38 tests green.
+41 tests green.
 
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same

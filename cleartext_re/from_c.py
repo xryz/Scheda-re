@@ -17,9 +17,9 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .ir import (
-    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign,
-    REIndex, REIndexAssign, REReference, RERaw, REFunction, REUnary, REWhile, REZero, Type,
-    UNKNOWN_SPAN,
+    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REBreak, REDoWhile,
+    REFieldAssign, REIndex, REIndexAssign, REReference, RERaw, REFunction, RETernary, REUnary,
+    REWhile, REZero, Type, UNKNOWN_SPAN,
     assign_node_ids,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRPropertyAccess, IRReturn,
     SourceSpan,
@@ -40,7 +40,7 @@ _TOKEN = re.compile(r"""
     (?P<ws>\s+)
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d+|\d+)
   | (?P<ident>[A-Za-z_][A-Za-z_0-9]*)
-  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;:(){}\[\].])
+  | (?P<op><<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%&|^~!<>=,;:?(){}\[\].])
 """, re.X)
 
 
@@ -178,7 +178,24 @@ class P:
 
     # ---- expressions
     def expr(self):
-        return self.binary(0)
+        e = self.binary(0)
+        while self.peek() == "?":
+            qsp = self.span()
+            self.take("?")
+            a = self.expr()
+            self.take(":")
+            b = self.expr()
+            ta = getattr(a, "resolved_type", "int32")
+            tb = getattr(b, "resolved_type", "int32")
+            if ta == tb:
+                rt = ta
+            elif ta == "boolean" and tb == "boolean":
+                rt = "boolean"
+            else:
+                rt = promote(_rt(a), _rt(b)).resolved_type
+            e = RETernary(span=qsp, node_id="", condition=e, then_expression=a,
+                          otherwise_expression=b, resolved_type=rt)
+        return e
 
     PREC = {"||": 1, "&&": 2, "|": 3, "^": 4, "&": 5, "==": 6, "!=": 6,
             "<": 7, ">": 7, "<=": 7, ">=": 7, "<<": 8, ">>": 8,
@@ -360,7 +377,11 @@ def parse_function(src: str) -> REFunction:
 def stmts(p: P, until: str = "}") -> list:
     out = []
     while p.peek() and p.peek() != until:
-        out.append(statement(p))
+        item = statement(p)
+        if isinstance(item, list):
+            out.extend(item)
+        else:
+            out.append(item)
     return out
 
 
@@ -399,6 +420,17 @@ def statement(p: P):
         p.take()
         p.take(";")
         return REBreak(span=sp, node_id="")
+    if tok == "do":
+        p.take()
+        body = block_or_stmt(p)
+        if p.peek() != "while":
+            raise ParseError("expected `while` after a `do` body")
+        p.take()
+        p.take("(")
+        cond = p.expr()
+        p.take(")")
+        p.take(";")
+        return REDoWhile(span=sp, node_id="", condition=cond, body=body)
     if tok == "switch":
         return _switch(p, sp)
     if tok == "for":
@@ -455,23 +487,73 @@ def _declaration(p: P):
         if not size.isdigit():
             raise ParseError("array size must be an integer literal")
         p.take("]")
+        ty = Type(f"{ty.resolved_type}[{size}]", 0)
+        p.types[name] = ty
         if p.peek() == "=":
-            raise ParseError("array initialiser lists are not lifted")
+            p.take()
+            if p.peek() != "{":
+                raise ParseError("an array must be initialised with a braced list")
+            return _init_list(p, sp, ty, name)
         p.take(";")
-        aty = Type(f"{ty.resolved_type}[{size}]", 0)
-        p.types[name] = aty
         return REAssign(span=sp, node_id="", name=name,
-                        value=REZero(span=sp, node_id="", resolved_type=aty.resolved_type),
-                        type=aty, declared=True)
-    val = None
+                        value=REZero(span=sp, node_id="", resolved_type=ty.resolved_type),
+                        type=ty, declared=True)
+    p.types[name] = ty
     if p.peek() == "=":
         p.take()
+        if p.peek() == "{":
+            return _init_list(p, sp, ty, name)
         val = p.expr()
+        p.take(";")
+        return REAssign(span=sp, node_id="", name=name, value=val, type=ty,
+                        declared=True)
     p.take(";")
-    p.types[name] = ty
-    return REAssign(span=sp, node_id="", name=name,
-                    value=val if val is not None else _zero(ty, sp), type=ty,
+    return REAssign(span=sp, node_id="", name=name, value=_zero(ty, sp), type=ty,
                     declared=True)
+
+
+def _init_list(p: P, sp, ty: Type, name: str):
+    """C braced initialiser lowered to zero-init + per-field / per-index stores.
+
+    Positional only; a designated initialiser or a short list is refused/zero-filled
+    exactly as C specifies (missing elements are zero).
+    """
+    p.take("{")
+    items = []
+    while p.peek() != "}":
+        items.append(p.expr())
+        if p.peek() == ",":
+            p.take(",")
+            continue
+        break
+    p.take("}")
+    p.take(";")
+    ref = REReference(span=sp, node_id="", name=name, resolved_type=ty.resolved_type)
+    out = [REAssign(span=sp, node_id="", name=name,
+                    value=REZero(span=sp, node_id="", resolved_type=ty.resolved_type),
+                    type=ty, declared=True)]
+    rt = ty.resolved_type
+    if "[" in rt:
+        elem = rt.split("[", 1)[0]
+        n = int(rt.split("[", 1)[1].rstrip("]"))
+        if len(items) > n:
+            raise ParseError("too many initialisers for array")
+        ety = _KNOWN_TYPES.get(elem, _INT32)
+        for i, item in enumerate(items):
+            out.append(REIndexAssign(
+                span=sp, node_id="", collection=ref,
+                index=IRInteger(span=sp, node_id="", value=i, resolved_type="int32"),
+                value=item, type=ety))
+    elif rt.startswith("struct "):
+        fields = p.structs.get(rt.split(" ", 1)[1], [])
+        if len(items) > len(fields):
+            raise ParseError("too many initialisers for struct")
+        for (fname, ftype), item in zip(fields, items):
+            out.append(REFieldAssign(span=sp, node_id="", collection=ref,
+                                     field=fname, value=item, type=ftype))
+    else:
+        raise ParseError("braced initialiser list on a scalar")
+    return out
 
 
 def _incdec(p: P, name: str, op: str, sp):
@@ -648,4 +730,5 @@ def block_or_stmt(p: P) -> list:
         body = stmts(p, until="}")
         p.take("}")
         return body
-    return [statement(p)]
+    item = statement(p)
+    return item if isinstance(item, list) else [item]

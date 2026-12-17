@@ -16,8 +16,9 @@ C semantics the core's Python mapping would otherwise silently change, handled e
 from __future__ import annotations
 
 from .ir import (
-    RECall, RECast, REAssign, REBinary, REBreak, REFieldAssign, REFunction, REIndex,
-    REIndexAssign, REReference, RERaw, REUnary, REWhile, REZero, IRPropertyAccess,
+    RECall, RECast, REAssign, REBinary, REBreak, REDoWhile, REFieldAssign, REFunction,
+    REIndex, REIndexAssign, REReference, RERaw, RETernary, REUnary, REWhile, REZero,
+    IRPropertyAccess,
     Type, UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -95,6 +96,9 @@ class _Emitter:
             return f"{self.expr(e.collection)}.{e.property_name}"
         if isinstance(e, REIndex):
             return f"{self.expr(e.collection)}[{self.expr(e.index)}]"
+        if isinstance(e, RETernary):
+            return (f"({self.expr(e.then_expression)} if {self.expr(e.condition)} "
+                    f"else {self.expr(e.otherwise_expression)})")
         if isinstance(e, REZero):
             if "[" in e.resolved_type:
                 elem, rest = e.resolved_type.split("[", 1)
@@ -196,6 +200,11 @@ class _Emitter:
             elif isinstance(s, REIndexAssign):
                 out.append(f"{pad}{self.expr(s.collection)}[{self.expr(s.index)}] = "
                            f"{self._store(s.value, s.type)}")
+            elif isinstance(s, REDoWhile):
+                out.append(f"{pad}while True:")
+                out += self.block(s.body, ind + 1) or [f"{pad}    pass"]
+                out.append(f"{pad}    if not ({self.expr(s.condition)}):")
+                out.append(f"{pad}        break")
             else:
                 raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
         return out
