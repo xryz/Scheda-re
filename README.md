@@ -167,3 +167,12 @@ python3 diff_harness_ct.py examples/add.c examples/ifelse.c
 ```
 python3 ct_port_harness.py ct_port/syntax.ct
 ```
+
+## `.ct` port: expression parser (2026-12-17)
+
+- `ct_port/expr.ct` — C expression parser in ClearText: precedence climbing (`c precedence` 1..10),
+  unary `- ! ~`, parens, literals (int/hex/float), identifiers, calls; emits a type-annotated
+  S-expression `(<type> bin <op> <left> <right>)` etc. so the resolved type of every node is in the
+  text. 25/25 expressions equal to the Python `P` parser (`ct_port_harness.py` `check_expr`).
+- Uses `reverse` `integer value`, `number value`, `map get`, record literals as nodes.
+- Core commit `ba47630` (reverse: map put/has/get, error raise, integer/number value); RE `5fd33dc`.
