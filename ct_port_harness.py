@@ -263,6 +263,14 @@ def _stmt_block_sx(body):
     return "(block " + " ".join(_stmt_sx(s) for s in body) + ")"
 
 
+def _structs_sx(f):
+    parts = []
+    for sn, fl in getattr(f, "structs", ()):
+        fp = " ".join(f"{fn}:{ty.replace(' ', '~')}" for fn, ty in fl)
+        parts.append(f"({sn} {fp})" if fp else f"({sn})")
+    return "(structs" + (" " + " ".join(parts) if parts else "") + ")"
+
+
 def _stmt_sx(s):
     from cleartext_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
                                  REFieldAssign, REIndexAssign, REPointerAssign, REWhile)
@@ -340,7 +348,7 @@ def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
             if params:
                 params = params.replace(" ", "~")
             part = f"(params {params})" if params else "(params)"
-            return f"(fn {f.return_type} {f.source_name} {part} {_stmt_block_sx(f.body)})"
+            return f"(fn {f.return_type} {f.source_name} {part} {_stmt_block_sx(f.body)} {_structs_sx(f)})"
 
         try:
             want = fn_sx(parse_function(src))
@@ -506,7 +514,8 @@ def check_emit_func(ct_path: str, verbose: bool = False) -> tuple[int, int]:
         if params:
             params = params.replace(" ", "~")
         part = f"(params {params})" if params else "(params)"
-        fn_sexpr = f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} {_stmt_block_sx(f.body)})"
+        fn_sexpr = (f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} "
+                    f"{_stmt_block_sx(f.body)} {_structs_sx(f)})")
         try:
             want = emit_ct_entry(f, "ct")
         except UnsafeConstruct:
@@ -630,7 +639,8 @@ def check_emit_py_func(ct_path: str, verbose: bool = False) -> tuple[int, int, i
         if params:
             params = params.replace(" ", "~")
         part = f"(params {params})" if params else "(params)"
-        fn_sexpr = f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} {_stmt_block_sx(f.body)})"
+        fn_sexpr = (f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} "
+                    f"{_stmt_block_sx(f.body)} {_structs_sx(f)})")
         try:
             want = emit_entry(f, "python")
         except UnsafeConstruct:

@@ -335,7 +335,37 @@ To emit py node from:
     Set rptr to rlast is equal to "*".
     Set any_ptr to either using lptr and rptr.
     If any_ptr:
-      Set dead to halt using "pointer binary not ported".
+      Set ptr_text to a.
+      Set other_pos to after_left.
+      Set other_text to b.
+      If negate using lptr:
+        Set ptr_text to b.
+        Set other_pos to left_pos.
+        Set other_text to a.
+      Set __e1 to other_pos plus 2.
+      Set okind to item at using toks and __e1.
+      Set __e2 to other_pos plus 3.
+      Set oatom to item at using toks and __e2.
+      Set ok_int to okind is equal to "int".
+      Set ok_zero to oatom is equal to "0".
+      Set is_izero to both using ok_int and ok_zero.
+      Set cmp_text to "".
+      Set is_eq to atom is equal to "==".
+      If is_izero:
+        If is_eq:
+          Set cmp_text to text together using ptr_text and " is None".
+        Otherwise:
+          Set cmp_text to text together using ptr_text and " is not None".
+      Otherwise:
+        If is_eq:
+          Set c1 to text together using ptr_text and " is ".
+          Set cmp_text to text together using c1 and other_text.
+        Otherwise:
+          Set c2 to text together using ptr_text and " is not ".
+          Set cmp_text to text together using c2 and other_text.
+      Set pt1 to text together using "(1 if (" and cmp_text.
+      Set pt2 to text together using pt1 and ") else 0)".
+      return {"text": pt2, "next": next_b}.
     Set ty to replace text using typ and "~" and " ".
     Set text to py binary using atom and a and b and ty and state.
     return {"text": text, "next": next_b}.

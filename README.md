@@ -384,3 +384,14 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `check_func` 31/31 on all examples including struct/array files.
 - Verified against Python: expr 34/0 mismatches (2 unported), stmt 81/0 (1 unported, pointer
   comparison), func **23/0 (6 unported, structs)**. 72 tests green.
+
+
+## `.ct` port: emit_python complete — 29/29 functions byte-identical (2026-12-17)
+
+- Struct defs (`class Name:` / `__slots__` / `__init__` defaults) emitted from a `(structs …)`
+  segment now appended to the fn sexpr (`func.ct` + harness `_structs_sx`); `types.ct` records
+  struct order under `struct:order`. Multi-word parameter types (struct params) parsed by
+  splitting on the last `~`.
+- Pointer comparisons ported (`p == 0` → `p is None`, `p == q` → `p is q`, int-wrapped 0/1).
+- Verified against Python: expr **36/36**, stmt **82/82**, func **29/29** — 0 mismatches,
+  0 unported. 72 tests green.

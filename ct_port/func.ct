@@ -40,6 +40,40 @@ To parse function text:
   Set d to text together using c and " ".
   Set e to text together using d and params_part.
   Set f to text together using e and " ".
+  Set order to map get using types_map and "struct:order" and "".
+  Set structs_part to "(structs)".
+  Set order_empty to order is equal to "".
+  Set has_order to negate using order_empty.
+  If has_order:
+    Set snames to split text using order and " ".
+    Set stext to "(structs".
+    Repeat for each sn in snames:
+      Set sbase to text together using "struct:" and sn.
+      Set nkey to text together using sbase and ".n".
+      Set fnames to map get using types_map and nkey and "".
+      Set flist to split text using fnames and " ".
+      Set fparts to "".
+      Repeat for each fld in flist:
+        Set fk to text together using sbase and ".".
+        Set fk2 to text together using fk and fld.
+        Set fty to map get using types_map and fk2 and "unknown".
+        Set ftye to replace text using fty and " " and "~".
+        Set seg1 to text together using fld and ":".
+        Set seg to text together using seg1 and ftye.
+        Set fparts_empty to fparts is equal to "".
+        If fparts_empty:
+          Set fparts to seg.
+        Otherwise:
+          Set fp1 to text together using fparts and " ".
+          Set fparts to text together using fp1 and seg.
+      Set sone to text together using " (" and sn.
+      Set sone2 to text together using sone and " ".
+      Set sone3 to text together using sone2 and fparts.
+      Set sone4 to text together using sone3 and ")".
+      Set stext to text together using stext and sone4.
+    Set structs_part to text together using stext and ")".
   Set g to text together using f and blk.
-  Set stmt to text together using g and ")".
+  Set g2 to text together using g and " ".
+  Set g3 to text together using g2 and structs_part.
+  Set stmt to text together using g3 and ")".
   return stmt.

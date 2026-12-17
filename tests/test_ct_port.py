@@ -26,19 +26,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -76,19 +79,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -136,19 +142,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -186,19 +195,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -262,19 +274,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -312,19 +327,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -388,19 +406,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -438,19 +459,22 @@ class CtPort(unittest.TestCase):
         matched, failed, unported = check_emit_py_expr(
             os.path.join(ROOT, "ct_port", "emit_py_expr.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 25)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 36)
 
     def test_emit_py_stmt_matches_python(self):
         matched, failed, unported = check_emit_py_stmt(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 50)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 82)
 
     def test_emit_py_function_matches_python(self):
         matched, failed, unported = check_emit_py_func(
             os.path.join(ROOT, "ct_port", "emit_py_stmt.ct"))
         self.assertEqual(failed, 0)
-        self.assertGreaterEqual(matched, 20)
+        self.assertEqual(unported, 0)
+        self.assertGreaterEqual(matched, 29)
 
     def test_ct_cli_end_to_end(self):
         import shutil

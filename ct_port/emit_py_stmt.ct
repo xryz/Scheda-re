@@ -451,13 +451,6 @@ To emit py stmt text:
 To emit py function text:
   expect fn_sexpr as string.
   Set toks to sexpr tokens using fn_sexpr.
-  Set ntok to length of using toks.
-  Set nt1 to ntok minus 1.
-  Repeat for each i in range numbers using 0 and nt1:
-    Set tk to item at using toks and i.
-    Set isst to text contains using tk and "struct~".
-    If isst:
-      Set dead to halt using "structs not ported".
   Set ret_enc to item at using toks and 2.
   Set ret to py dec ty using ret_enc.
   Set fname to item at using toks and 3.
@@ -477,8 +470,18 @@ To emit py function text:
     Set first_arg to true.
     Repeat for each ent in entries:
       Set parts to split text using ent and "~".
+      Set np to length of using parts.
+      Set np1 to np minus 1.
+      Set pname to item at using parts and np1.
       Set pty to item at using parts and 0.
-      Set pname to item at using parts and 1.
+      Set more_parts to np is greater than 2.
+      If more_parts:
+        Repeat for each pidx in range numbers using 1 and np1:
+          Set is_last_part to pidx is equal to np1.
+          If negate using is_last_part:
+            Set ppart to item at using parts and pidx.
+            Set pt1 to text together using pty and "~".
+            Set pty to text together using pt1 and ppart.
       Set ptyd to py dec ty using pty.
       If first_arg:
         Set args to pname.
@@ -519,6 +522,102 @@ To emit py function text:
   If need_cells:
     Set cdef to "class _Cell:\n    __slots__ = ('v',)\n    def __init__(self, v=0):\n        self.v = v\n".
     Set out to py add line using out and cdef.
+  Set after_body to py stmt end from using toks and body_start and 0.
+  Set s_first_pos to after_body plus 2.
+  Set s_first to item at using toks and s_first_pos.
+  Set struct_text to "".
+  Set no_structs to s_first is equal to ")".
+  If negate using no_structs:
+    Set cur to s_first_pos.
+    Set done to false.
+    Repeat for each step in range numbers using 0 and 200:
+      If negate using done:
+        Set tk to item at using toks and cur.
+        Set at_close to tk is equal to ")".
+        If at_close:
+          Set done to true.
+        Otherwise:
+          Set sn_pos to cur plus 1.
+          Set sname to item at using toks and sn_pos.
+          Set fcur to cur plus 2.
+          Set slot_parts to "".
+          Set def_parts to "".
+          Set init_lines to "".
+          Set fdone to false.
+          Repeat for each step2 in range numbers using 0 and 200:
+            If negate using fdone:
+              Set ftk to item at using toks and fcur.
+              Set fat_close to ftk is equal to ")".
+              If fat_close:
+                Set fdone to true.
+              Otherwise:
+                Set fpairs to split text using ftk and ":".
+                Set fldname to item at using fpairs and 0.
+                Set ftype_enc to item at using fpairs and 1.
+                Set ftype to py dec ty using ftype_enc.
+                Set quoted to text together using "'" and fldname.
+                Set quoted to text together using quoted and "'".
+                Set sp_empty to slot_parts is equal to "".
+                If sp_empty:
+                  Set slot_parts to quoted.
+                Otherwise:
+                  Set sp1 to text together using slot_parts and ", ".
+                  Set slot_parts to text together using sp1 and quoted.
+                Set dflt to "0".
+                Set is_b to ftype is equal to "boolean".
+                If is_b:
+                  Set dflt to "False".
+                Set ft5 to slice of using ftype and 0 and 5.
+                Set is_f to ft5 is equal to "float".
+                If is_f:
+                  Set dflt to "0.0".
+                Set dp1 to text together using fldname and "=".
+                Set dpart to text together using dp1 and dflt.
+                Set dp_empty to def_parts is equal to "".
+                If dp_empty:
+                  Set def_parts to dpart.
+                Otherwise:
+                  Set dp2 to text together using def_parts and ", ".
+                  Set def_parts to text together using dp2 and dpart.
+                Set il1 to text together using "        self." and fldname.
+                Set il2 to text together using il1 and " = ".
+                Set iline to text together using il2 and fldname.
+                Set il_empty to init_lines is equal to "".
+                If il_empty:
+                  Set init_lines to iline.
+                Otherwise:
+                  Set il3 to text together using init_lines and "\n".
+                  Set init_lines to text together using il3 and iline.
+                Set fcur to fcur plus 1.
+          Set l1 to text together using "class " and sname.
+          Set l1 to text together using l1 and ":".
+          Set l2a to text together using "    __slots__ = (" and slot_parts.
+          Set l2 to text together using l2a and ",)".
+          Set l3a to "    def __init__(self".
+          Set self_params to def_parts is equal to "".
+          Set l3b to l3a.
+          If negate using self_params:
+            Set l3b to text together using l3a and ", ".
+            Set l3b to text together using l3b and def_parts.
+          Set l3 to text together using l3b and "):".
+          Set ibody to init_lines.
+          If self_params:
+            Set ibody to "        pass".
+          Set sb1 to text together using l1 and "\n".
+          Set sb2 to text together using sb1 and l2.
+          Set sb3 to text together using sb2 and "\n".
+          Set sb4 to text together using sb3 and l3.
+          Set sb5 to text together using sb4 and "\n".
+          Set sblock to text together using sb5 and ibody.
+          Set st_empty to struct_text is equal to "".
+          If st_empty:
+            Set struct_text to sblock.
+          Otherwise:
+            Set st1 to text together using struct_text and "\n\n".
+            Set struct_text to text together using st1 and sblock.
+          Set cur to fcur plus 1.
+    Set struct_with_nl to text together using struct_text and "\n".
+    Set out to py add line using out and struct_with_nl.
   Set d1 to text together using "def " and fname.
   Set d2 to text together using d1 and "(".
   Set d3 to text together using d2 and args.

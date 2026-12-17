@@ -253,6 +253,13 @@ To parse struct defs:
   Set sname to token text using toks and name_pos.
   Set marker to text together using "struct:" and sname.
   Set marked to map put using env and marker and "ok".
+  Set ord_prev to map get using env and "struct:order" and "".
+  Set ord_new to sname.
+  Set ord_empty to ord_prev is equal to "".
+  If negate using ord_empty:
+    Set ord_pre to text together using ord_prev and " ".
+    Set ord_new to text together using ord_pre and sname.
+  Set ord_marked to map put using env and "struct:order" and ord_new.
   Set fields_pos to pos plus 3.
   Set fr to parse struct fields from using toks and fields_pos and env and sname and "".
   Set after to fr["next"].
