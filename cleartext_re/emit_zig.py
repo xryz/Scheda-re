@@ -1,25 +1,239 @@
-"""Zig emitter — declared, not implemented.
+"""Emit Zig from the rebased IR — the readable-reimplementation backend.
 
-The mapping is written down here because it is the design decision, and the second backend
-in the principal's order (python > zig > c). Zig is picked for the readable reimplementation
-because widths are explicit and overflow is a decision:
+The mapping (declared in the original stub, now implemented):
 
-    int32   -> i32        unsigned int32 -> u32
-    a + b   -> a +% b      (wrapping, matching C's two's-complement overflow)
-    a * b   -> a *% b
-    i32(x)  -> @intCast(x) / @truncate(x)  chosen by the IR's cast kind, never guessed
-    struct  -> extern struct                (layout must match the original ABI)
-    call    -> direct call; extern fn for anything outside the translation unit
+    int32 -> i32, uint32 -> u32, float64 -> f64, bool -> bool
+    a + b, a - b, a * b  ->  a +% b, a -% b, a *% b   (wrapping, C's two's-complement)
+    a / b (int)          ->  @divTrunc(a, b)           (toward zero)
+    a % b                ->  @rem(a, b)                (dividend sign)
+    a << b               ->  a << @as(u5, @intCast(b)) (shift amount is its own type)
+    (T)x                 ->  @truncate / @intCast / @bitCast / @intFromFloat / …
+    C int 0/1            ->  @intFromBool(...) at the store site
+    `int x` (mutated)    ->  var x: i32 = …;  ; never-mutated -> const
+    assigned parameter   ->  copied at entry: var p: T = arg_p;
 
-Until that exists, asking for it raises rather than emitting something approximate.
+Zig is strict about types and about unused or never-mutated locals, so the emitter
+scans the body for assignments before choosing `var` vs `const`, and copies only the
+parameters the body assigns.
 """
 from __future__ import annotations
 
-from .ir import REFunction as Function
+from .ir import (
+    RECall, RECast, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
+    UnsafeConstruct, type_from_resolved,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
+)
 
 
-def emit(fn: Function) -> str:
-    raise NotImplementedError(
-        "zig emitter not yet implemented: the IR is stable enough for python, and the "
-        "wrapping/cast mapping above is the first thing to write next."
-    )
+def zty(resolved: str) -> str:
+    if resolved in ("boolean", "bool"):
+        return "bool"
+    if resolved in ("unknown", ""):
+        return "i32"
+    if resolved == "void":
+        return "void"
+    t = type_from_resolved(resolved)
+    if t is None:
+        raise UnsafeConstruct(f"no Zig type for IR type {resolved!r}")
+    if t.name == "bool":
+        return "bool"
+    if t.is_float:
+        return f"f{t.bits}"
+    return ("i" if t.signed else "u") + str(t.bits)
+
+
+def _ty(n) -> str:
+    return getattr(n, "resolved_type", "")
+
+
+def _shift_bits(bits: int) -> int:
+    # Zig shift-amount type: u3 for 8-bit, u4 for 16, u5 for 32, u6 for 64.
+    return {8: 3, 16: 4, 32: 5, 64: 6}.get(bits, 5)
+
+
+class _ZigEmitter:
+    def __init__(self, fn: IRFunction):
+        self.fn = fn
+        self.return_type = getattr(fn, "return_type", "int32")
+        self.assigned: set[str] = set()
+        self._scan(fn.body)
+        self.param_names = [p.name for p in fn.parameters]
+        self.copy_params = self.assigned & set(self.param_names)
+        self.mutated_locals = self.assigned - set(self.param_names)
+
+    def _scan(self, body):
+        for s in body:
+            if isinstance(s, REAssign):
+                if not s.declared:
+                    self.assigned.add(s.name)
+            elif isinstance(s, IRIf):
+                self._scan(s.then_body)
+                self._scan(s.otherwise_body)
+            elif isinstance(s, REWhile):
+                self._scan(s.body)
+
+    # ------------------------------------------------------------------- conversion
+    def as_int(self, target: str, value: str) -> str:
+        return value if target == "bool" else f"@as({target}, @intFromBool({value}))"
+
+    def truthy(self, node, s: str) -> str:
+        return s if zty(_ty(node)) == "bool" else f"({s} != 0)"
+
+    def store(self, node, target: str) -> str:
+        s = self.expr(node)
+        src = zty(_ty(node))
+        if target == "bool":
+            return self.truthy(node, s)
+        if src == "bool":
+            return self.as_int(target, s)
+        if src != target and src[0] in "iu" and target[0] in "iu":
+            sb, tb = int(src[1:]), int(target[1:])
+            if sb == tb:
+                return f"@as({target}, @bitCast({s}))"
+            if tb < sb:
+                return f"@as({target}, @truncate({s}))"
+            return f"@as({target}, @intCast({s}))"
+        return s
+
+    # ------------------------------------------------------------------ expressions
+    def expr(self, e) -> str:
+        if isinstance(e, IRInteger):
+            return str(e.value)
+        if isinstance(e, IRFloat):
+            return repr(e.value)
+        if isinstance(e, IRBoolean):
+            return "true" if e.value else "false"
+        if isinstance(e, (REReference, IRReference)):
+            return e.name
+        if isinstance(e, RERaw):
+            raise UnsafeConstruct(e.why)
+        if isinstance(e, RECall):
+            return f"{e.name}({', '.join(self.expr(a) for a in e.args)})"
+        if isinstance(e, REUnary):
+            return self._unary(e)
+        if isinstance(e, RECast):
+            return self._cast(e)
+        if isinstance(e, (IRBinary, REBinary)):
+            return self._binary(e)
+        raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
+
+    def _unary(self, e: REUnary) -> str:
+        a = self.expr(e.operand)
+        ty = zty(_ty(e))
+        if e.operator == "!":
+            return self.as_int(ty, f"!{self.truthy(e.operand, a)}")
+        if e.operator == "~":
+            return f"(~{a})"
+        if e.operator == "-":
+            if ty.startswith("u"):
+                return f"(@as({ty}, 0) -% {a})"
+            if ty.startswith("f"):
+                return f"(-{a})"
+            return f"(-%{a})"
+        raise UnsafeConstruct(f"unknown unary operator {e.operator!r}")
+
+    def _binary(self, e) -> str:
+        a = self.expr(e.left)
+        b = self.expr(e.right)
+        op = e.operator
+        ty = zty(_ty(e))
+        if op in ("==", "!=", "<", "<=", ">", ">="):
+            return f"({a} {op} {b})"
+        if op == "&&":
+            return self.as_int(ty, f"({self.truthy(e.left, a)} and {self.truthy(e.right, b)})")
+        if op == "||":
+            return self.as_int(ty, f"({self.truthy(e.left, a)} or {self.truthy(e.right, b)})")
+        if ty.startswith("f"):
+            if op in ("+", "-", "*", "/"):
+                return f"({a} {op} {b})"
+            raise UnsafeConstruct(f"float operator {op!r} is not in the slice")
+        if op in ("+", "-", "*"):
+            return f"({a} {op}% {b})"
+        if op == "/":
+            return f"@divTrunc({a}, {b})"
+        if op == "%":
+            return f"@rem({a}, {b})"
+        if op in ("&", "|", "^"):
+            return f"({a} {op} {b})"
+        if op in ("<<", ">>"):
+            if isinstance(e.right, IRInteger):
+                return f"({a} {op} {b})"
+            bits = int(ty[1:])
+            return f"({a} {op} @as(u{_shift_bits(bits)}, @intCast({b})))"
+        raise UnsafeConstruct(f"unknown binary operator {op!r}")
+
+    def _cast(self, e: RECast) -> str:
+        inner = self.expr(e.operand)
+        tgt = zty(e.resolved_type)
+        src = zty(_ty(e.operand))
+        if tgt == src:
+            return inner
+        if tgt == "bool":
+            return f"({inner} != 0)"
+        if tgt.startswith("f"):
+            if src.startswith("f"):
+                return f"@as({tgt}, @floatCast({inner}))"
+            if src == "bool":
+                return f"@as({tgt}, @floatCast(@as(u1, @intFromBool({inner}))))"
+            return f"@as({tgt}, @floatFromInt({inner}))"
+        if src.startswith("f"):
+            return f"@as({tgt}, @intFromFloat({inner}))"
+        if src == "bool":
+            return f"@as({tgt}, @intCast(@intFromBool({inner})))"
+        sb, tb = int(src[1:]), int(tgt[1:])
+        if sb == tb:
+            return f"@as({tgt}, @bitCast({inner}))"
+        if tb < sb:
+            return f"@as({tgt}, @truncate({inner}))"
+        return f"@as({tgt}, @intCast({inner}))"
+
+    # ------------------------------------------------------------------- statements
+    def block(self, body: list, ind: int) -> list[str]:
+        pad = "    " * ind
+        out: list[str] = []
+        for s in body:
+            if isinstance(s, IRReturn):
+                if s.expression is None:
+                    out.append(f"{pad}return;")
+                else:
+                    out.append(f"{pad}return {self.store(s.expression, zty(self.return_type))};")
+            elif isinstance(s, REAssign):
+                ty = zty(s.type.resolved_type) if s.type is not None else "i32"
+                val = self.store(s.value, ty)
+                if s.declared:
+                    kw = "var" if s.name in self.mutated_locals else "const"
+                    out.append(f"{pad}{kw} {s.name}: {ty} = {val};")
+                else:
+                    out.append(f"{pad}{s.name} = {val};")
+            elif isinstance(s, IRIf):
+                out.append(f"{pad}if ({self.truthy(s.condition, self.expr(s.condition))}) {{")
+                out += self.block(s.then_body, ind + 1)
+                out.append(f"{pad}}}")
+                if s.otherwise_body:
+                    out.append(f"{pad}else {{")
+                    out += self.block(s.otherwise_body, ind + 1)
+                    out.append(f"{pad}}}")
+            elif isinstance(s, REWhile):
+                out.append(f"{pad}while ({self.truthy(s.condition, self.expr(s.condition))}) {{")
+                out += self.block(s.body, ind + 1)
+                out.append(f"{pad}}}")
+            else:
+                raise UnsafeConstruct(f"unknown stmt {type(s).__name__}")
+        return out
+
+    def emit(self) -> str:
+        params = []
+        for p in self.fn.parameters:
+            name = f"arg_{p.name}" if p.name in self.copy_params else p.name
+            params.append(f"{name}: {zty(p.type_name)}")
+        lines = [f"fn {self.fn.symbol_name}({', '.join(params)}) {zty(self.return_type)} {{"]
+        for p in self.fn.parameters:
+            if p.name in self.copy_params:
+                lines.append(f"    var {p.name}: {zty(p.type_name)} = arg_{p.name};")
+        lines += self.block(self.fn.body, 1)
+        lines.append("}")
+        return "\n".join(lines) + "\n"
+
+
+def emit(fn: IRFunction) -> str:
+    return _ZigEmitter(fn).emit()

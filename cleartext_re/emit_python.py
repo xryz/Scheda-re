@@ -16,7 +16,7 @@ C semantics the core's Python mapping would otherwise silently change, handled e
 from __future__ import annotations
 
 from .ir import (
-    RECall, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
+    RECall, RECast, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
     Type, UnsafeConstruct, type_from_resolved,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -80,6 +80,8 @@ class _Emitter:
             if e.operator == "!":
                 return f"(1 if not ({a}) else 0)"
             raise UnsafeConstruct(f"unknown unary operator {e.operator!r}")
+        if isinstance(e, RECast):
+            return self._cast(e)
         if isinstance(e, (IRBinary, REBinary)):
             return self._binary(e)
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -111,6 +113,22 @@ class _Emitter:
         raise UnsafeConstruct(f"unknown binary operator {op!r}")
 
     # ------------------------------------------------------------------- statements
+    def _cast(self, e) -> str:
+        inner = self.expr(e.operand)
+        ty = _ty(e)
+        src = _ty(e.operand)
+        if ty is None:
+            raise UnsafeConstruct(f"unknown cast target {getattr(e, 'resolved_type', '')!r}")
+        if ty.is_float:
+            if src is not None and src.is_float and src.name == ty.name:
+                return inner
+            return f"float({inner})"
+        if ty.name == "bool":
+            return f"(1 if ({inner}) else 0)"
+        if src is not None and src.is_float:
+            inner = f"int({inner})"    # C truncates toward zero; Python int() does too
+        return _wrap(inner, ty)
+
     def _store(self, node, target_ty):
         """Expression string stored through `target_ty`, without a double wrap when the
         expression already carries exactly that type (arithmetic nodes wrap themselves)."""

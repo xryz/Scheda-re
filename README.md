@@ -40,8 +40,19 @@ explicit **raw** escape — either the emitter emits an unsafe construct (`@intC
 
 ## Status
 
-Skeleton + one vertical slice (C subset → IR → Python). Zig emitter is declared and raises
-`NotImplementedError` with the intended mapping noted; no binary front-end yet.
+All three backends implemented: Python (`emit_python.py`), Zig (`emit_zig.py`), C (`emit_c.py`),
+each width-faithful and refusing `RERaw`. Differential verification exists for two of them:
+C via `gcc` (`diff_harness.py`) and Zig via `zig 0.14.1` at `/opt/zig/zig` (`diff_harness_zig.py`).
+
+**S3 (Zig) + S2 front-end growth — 2026-12-17.** Zig emitter uses `+% -% *%`, `@divTrunc`,
+`@rem`, `@truncate/@intCast/@bitCast/@floatFromInt`, `@intFromBool` at C-int sites, `var`/`const`
+chosen from a body scan and mutated parameters copied to locals. Front-end now parses casts
+`(T)x`, compound assignments (`+= ^= <<= …`), `++`/`--` (statement position), and `for`
+(lowered to init + while with the step appended). `REAssign` gained `declared` so a C emitter
+declares only on the first store. Differential results: 11 examples, 0 mismatches on both
+harnesses (60/60 add/div/mod/bits/logic/compound, 19/19 ifelse, 15/15 cast/wrapu, 18-19 fact/forloop
+with one timeout-skip; div/mod by zero: C SIGFPE, Zig panic — both abort, counted equal).
+33 tests green.
 
 **C emitter (S4) — done 2026-12-16.** `emit_c.py` emits fixed-width C types (`int32_t` …) and
 `diff_harness.py` compiles the original and the re-emission with `gcc -O0 -fwrapv`, runs the same

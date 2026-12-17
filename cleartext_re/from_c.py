@@ -17,7 +17,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .ir import (
-    CORE_BINARY_OPS, C_TYPES, RECall, REAssign, REBinary, REReference, RERaw, REFunction,
+    CORE_BINARY_OPS, C_TYPES, RECall, RECast, REAssign, REBinary, REReference, RERaw, REFunction,
     REUnary, REWhile, Type, UNKNOWN_SPAN, assign_node_ids,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRReturn,
     SourceSpan,
@@ -59,6 +59,10 @@ def tokenize(text: str) -> list[Tok]:
 
 _INT32 = Type("int32", 32)
 _BOOL = Type("bool", 1)
+
+_TYPE_WORDS = ("void", "bool", "_Bool", "char", "short", "int", "long", "unsigned", "signed",
+               "float", "double", "size_t", "int8_t", "uint8_t", "int16_t", "uint16_t",
+               "int32_t", "uint32_t", "int64_t", "uint64_t")
 
 _KNOWN_TYPES = {
     "int8": Type("int8", 8), "uint8": Type("uint8", 8),
@@ -218,6 +222,12 @@ class P:
         sp = self.span()
         tok = self.take()
         if tok == "(":
+            if self.peek() in _TYPE_WORDS:
+                ty = self.parse_type()
+                self.take(")")
+                operand = self.unary()
+                return RECast(span=sp, node_id="", operand=operand,
+                              resolved_type=ty.resolved_type)
             e = self.expr()
             self.take(")")
             return e
@@ -324,6 +334,35 @@ def statement(p: P):
         cond = p.expr()
         p.take(")")
         return REWhile(span=sp, node_id="", condition=cond, body=block_or_stmt(p))
+    if tok == "for":
+        p.take()
+        p.take("(")
+        init = None
+        if p.peek() == ";":
+            p.take(";")
+        elif p.is_type_start():
+            init = _declaration(p)
+        else:
+            init = simple_statement(p, semi=True)
+        cond = None
+        if p.peek() != ";":
+            cond = p.expr()
+        p.take(";")
+        step = None
+        if p.peek() != ")":
+            step = simple_statement(p, semi=False)
+        p.take(")")
+        body = block_or_stmt(p)
+        if cond is None:
+            cond = IRInteger(span=sp, node_id="", value=1, resolved_type="int32")
+        loop = REWhile(span=sp, node_id="", condition=cond,
+                       body=body + ([step] if step is not None else []))
+        always = IRInteger(span=sp, node_id="", value=1, resolved_type="int32")
+        then = ([init] if init is not None else []) + [loop]
+        # C `for` is lowered to init + while(cond){body; step}. The only semantic drift
+        # is that a `for (int i …)` declaration is visible after the loop.
+        return IRIf(span=sp, node_id="", condition=always, then_body=then,
+                    otherwise_body=[])
     if tok == "{":
         p.take()
         body = stmts(p, until="}")
@@ -333,23 +372,86 @@ def statement(p: P):
         return IRIf(span=sp, node_id="", condition=always, then_body=body,
                     otherwise_body=[])
     if p.is_type_start():
-        ty = p.parse_type()
+        return _declaration(p)
+    return simple_statement(p, semi=True)
+
+
+def _declaration(p: P):
+    sp = p.span()
+    ty = p.parse_type()
+    name = p.take()
+    val = None
+    if p.peek() == "=":
+        p.take()
+        val = p.expr()
+    p.take(";")
+    p.types[name] = ty
+    return REAssign(span=sp, node_id="", name=name,
+                    value=val if val is not None else _zero(ty, sp), type=ty,
+                    declared=True)
+
+
+def _incdec(p: P, name: str, op: str, sp):
+    ty = p.types.get(name)
+    ref = REReference(span=sp, node_id="", name=name,
+                      resolved_type=ty.resolved_type if ty else "unknown")
+    one = IRInteger(span=sp, node_id="", value=1, resolved_type="int32")
+    val = p.make_binary(op, ref, one, sp)
+    return REAssign(span=sp, node_id="", name=name, value=val, type=ty)
+
+
+def _compound(p: P, name: str, op: str, rhs, sp):
+    ty = p.types.get(name)
+    ref = REReference(span=sp, node_id="", name=name,
+                      resolved_type=ty.resolved_type if ty else "unknown")
+    val = p.make_binary(op, ref, rhs, sp)
+    return REAssign(span=sp, node_id="", name=name, value=val, type=ty)
+
+
+def simple_statement(p: P, semi: bool = True):
+    """Assignment, compound assignment, ++/-- (statement position only)."""
+    sp = p.span()
+    tok = p.peek()
+    # prefix ++x / --x
+    if tok in ("+", "-") and p.peek(1) == tok:
+        p.take()
+        p.take()
         name = p.take()
-        val = None
-        if p.peek() == "=":
-            p.take()
-            val = p.expr()
-        p.take(";")
-        p.types[name] = ty
-        return REAssign(span=sp, node_id="", name=name,
-                        value=val if val is not None else _zero(ty, sp), type=ty)
-    # assignment or expression statement
-    if re.match(r"^[A-Za-z_]", tok) and p.peek(1) == "=":
-        name = p.take()
-        p.take("=")
-        e = p.expr()
-        p.take(";")
-        return REAssign(span=sp, node_id="", name=name, value=e,
+        if semi:
+            p.take(";")
+        return _incdec(p, name, tok, sp)
+    if not re.match(r"^[A-Za-z_]", tok):
+        raise ParseError(f"unsupported statement starting at {tok!r}")
+    name = tok
+    n1, n2, n3 = p.peek(1), p.peek(2), p.peek(3)
+    # postfix x++ / x--
+    if n1 in ("+", "-") and n2 == n1:
+        p.take()
+        p.take()
+        p.take()
+        if semi:
+            p.take(";")
+        return _incdec(p, name, n1, sp)
+    # compound assignment x op= expr (and <<= >>=)
+    if n1 in ("<<", ">>") and n2 == "=":
+        p.take(); p.take(); p.take()
+        rhs = p.expr()
+        if semi:
+            p.take(";")
+        return _compound(p, name, n1, rhs, sp)
+    if n1 in ("+", "-", "*", "/", "%", "&", "|", "^") and n2 == "=":
+        p.take(); p.take(); p.take()
+        rhs = p.expr()
+        if semi:
+            p.take(";")
+        return _compound(p, name, n1, rhs, sp)
+    if n1 == "=":
+        p.take()
+        p.take()
+        rhs = p.expr()
+        if semi:
+            p.take(";")
+        return REAssign(span=sp, node_id="", name=name, value=rhs,
                         type=p.types.get(name))
     raise ParseError(f"unsupported statement starting at {tok!r}")
 

@@ -121,11 +121,16 @@ class REFunction(IRFunction):
 
 @dataclass(frozen=True)
 class REAssign(IRNode):
-    """A C declaration/assignment with the declared type kept (truncation is explicit)."""
+    """A C assignment with the variable's declared type kept (truncation is explicit).
+
+    `declared` distinguishes a declaration (`int x = …;`) from a later store (`x = …;`)
+    — a C emitter must only declare on the first; a Python emitter needs the type on both.
+    """
 
     name: str
     value: "REExpression"
     type: Type | None = None
+    declared: bool = False
 
 
 @dataclass(frozen=True)
@@ -181,6 +186,18 @@ class REUnary(IRNode):
     resolved_type: str
 
 
+@dataclass(frozen=True)
+class RECast(IRNode):
+    """C `(type)expr` value conversion (truncation, sign change, int<->float).
+
+    The target width is carried in resolved_type; the operand keeps its own type so an
+    emitter can see both sides of the conversion and never silently reinterpret.
+    """
+
+    operand: "REExpression"
+    resolved_type: str
+
+
 REStatement = (
     REAssign
     | IRReturn
@@ -197,6 +214,7 @@ REExpression = (
     | IRBinary
     | REBinary
     | REUnary
+    | RECast
     | RECall
     | RERaw
 )
@@ -315,6 +333,8 @@ def _serialize_statement(node) -> dict:
         payload["expression"] = _serialize_expression(node.value)
         if node.type is not None:
             payload["type"] = node.type.resolved_type
+        if node.declared:
+            payload["declared"] = True
         return payload
     if isinstance(node, IRReturn):
         payload = _base(node, "return")
@@ -366,6 +386,9 @@ def _serialize_expression(node) -> dict:
         return {**_base(node, "re_unary"), "operator": node.operator,
                 "resolved_type": node.resolved_type,
                 "operand": _serialize_expression(node.operand)}
+    if isinstance(node, RECast):
+        return {**_base(node, "re_cast"), "resolved_type": node.resolved_type,
+                "operand": _serialize_expression(node.operand)}
     if isinstance(node, RECall):
         return {**_base(node, "re_call"), "name": node.name,
                 "resolved_type": node.resolved_type,
@@ -377,7 +400,7 @@ def _serialize_expression(node) -> dict:
 
 
 __all__ = [
-    "C_TYPES", "CORE_BINARY_OPS", "RECall", "REAssign", "REBinary", "RERaw",
+    "C_TYPES", "CORE_BINARY_OPS", "RECall", "RECast", "REAssign", "REBinary", "RERaw",
     "REReference", "REFunction", "REStatement", "REExpression", "REUnary", "REWhile", "Type",
     "UNKNOWN_SPAN", "UnsafeConstruct", "assign_node_ids", "serialize_function",
     "type_from_resolved",

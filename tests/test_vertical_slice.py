@@ -41,9 +41,11 @@ class Slice(unittest.TestCase):
         src = "unsigned int wrapu(unsigned int a) { return a + 1; }"
         self.assertEqual(run_py(src, "wrapu", 4294967295), 0)
 
-    def test_zig_declared_not_implemented(self):
-        with self.assertRaises(NotImplementedError):
-            emit(parse_function(ADD), "zig")
+    def test_zig_emits_wrapping(self):
+        # Zig is implemented now (S3): the same add emits wrapping arithmetic.
+        out = emit(parse_function(ADD), "zig")
+        self.assertIn("fn add(a: i32, b: i32) i32", out)
+        self.assertIn("+%", out)
 
 
 class Rebase(unittest.TestCase):

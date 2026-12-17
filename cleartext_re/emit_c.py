@@ -10,7 +10,7 @@ a construct the front-end could not lift must become a diagnostic, not a cast.
 from __future__ import annotations
 
 from .ir import (
-    RECall, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
+    RECall, RECast, REAssign, REBinary, REFunction, REReference, RERaw, REUnary, REWhile,
     UnsafeConstruct,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
 )
@@ -49,6 +49,8 @@ class _Emitter:
             return f"{e.name}({', '.join(self.expr(a) for a in e.args)})"
         if isinstance(e, REUnary):
             return f"({e.operator}{self.expr(e.operand)})"
+        if isinstance(e, RECast):
+            return f"(({ctype(e.resolved_type)})({self.expr(e.operand)}))"
         if isinstance(e, (IRBinary, REBinary)):
             return f"({self.expr(e.left)} {e.operator} {self.expr(e.right)})"
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
@@ -63,7 +65,7 @@ class _Emitter:
                 else:
                     out.append(f"{pad}return {self.expr(s.expression)};")
             elif isinstance(s, REAssign):
-                if s.type is not None:
+                if s.declared and s.type is not None:
                     out.append(f"{pad}{ctype(s.type.resolved_type)} {s.name} = {self.expr(s.value)};")
                 else:
                     out.append(f"{pad}{s.name} = {self.expr(s.value)};")
