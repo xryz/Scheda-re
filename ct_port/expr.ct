@@ -263,7 +263,7 @@ To parse args from:
   If tok is equal to ")":
     Set nxt to pos plus 1.
     return {"args": "", "next": nxt}.
-  Set arg_r to parse binary from using toks and pos and 0 and types.
+  Set arg_r to parse expr from using toks and pos and types.
   Set arg to arg_r["node"].
   Set after to arg_r["next"].
   Set sep to token text using toks and after.
@@ -326,7 +326,7 @@ To parse primary from:
       Set node to make cast node using cast_ty and operand.
       Set result to {"node": node, "next": cast_after}.
     Otherwise:
-      Set inner_r to parse binary from using toks and nxt and 0 and types.
+      Set inner_r to parse expr from using toks and nxt and types.
       Set node to inner_r["node"].
       Set close_pos to inner_r["next"].
       Set close_tok to token text using toks and close_pos.
@@ -432,9 +432,61 @@ To parse binary from:
   Set after to first_r["next"].
   return binary loop using toks and after and min_prec and left and types.
 
+To make ternary node:
+  expect result_type as string.
+  expect cond as string.
+  expect then_node as string.
+  expect else_node as string.
+  Set a to text together using "(" and result_type.
+  Set b to text together using a and " ternary ".
+  Set c to text together using b and cond.
+  Set d to text together using c and " ".
+  Set e to text together using d and then_node.
+  Set f to text together using e and " ".
+  Set g to text together using f and else_node.
+  return text together using g and ")".
+
+To ternary type:
+  expect ta as string.
+  expect tb as string.
+  If ta is equal to tb:
+    return ta.
+  return promote type using ta and tb.
+
+To expr loop:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect node as string.
+  expect types as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "?":
+    Set q_next to pos plus 1.
+    Set then_r to parse expr from using toks and q_next and types.
+    Set then_node to then_r["node"].
+    Set colon_pos to then_r["next"].
+    Set after_colon to take token using toks and colon_pos and ":".
+    Set else_r to parse expr from using toks and after_colon and types.
+    Set else_node to else_r["node"].
+    Set after_else to else_r["next"].
+    Set ta to node type using then_node.
+    Set tb to node type using else_node.
+    Set rt to ternary type using ta and tb.
+    Set combined to make ternary node using rt and node and then_node and else_node.
+    return expr loop using toks and after_else and combined and types.
+  return {"node": node, "next": pos}.
+
+To parse expr from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect types as object.
+  Set first to parse binary from using toks and pos and 0 and types.
+  Set node to first["node"].
+  Set after to first["next"].
+  return expr loop using toks and after and node and types.
+
 To parse expr text:
   expect tokens_text as string.
   expect types as object.
   Set toks to split text using tokens_text and " ".
-  Set r to parse binary from using toks and 0 and 0 and types.
+  Set r to parse expr from using toks and 0 and types.
   return r["node"].

@@ -236,3 +236,12 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `do/while` refuse; plain `while` accepts) using reserved `__for` / `__do` depth keys in the
   `types` map — `check_stmts` **29/29 equal**.
 - Still not ported: pointers, arrays, structs, ternary.
+
+
+## `.ct` port: ternary + shared take token (2026-12-17)
+
+- `ct_port/expr.ct`: ternary `c ? a : b` (`RETernary`, right-assoc through `expr loop`, type rule
+  `ta == tb ? ta : promote(ta, tb)`) — `check_expr` **33/33 equal**.
+- `take token` moved to `ct_port/tokens.ct` (shared; `expr.ct` cannot import `stmts.ct` without a
+  cycle). `check_stmts` **31/31 equal**; `check_func` **20/31 equal, 11 unported** (pointers,
+  arrays, structs).

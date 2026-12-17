@@ -9,7 +9,6 @@ use tokens.
 Export parse stmts text.
 Export parse stmts from.
 Export block text.
-Export take token.
 
 To block text:
   expect body as string.
@@ -17,16 +16,6 @@ To block text:
     return "(block)".
   Set spaced to text together using "(block " and body.
   return text together using spaced and ")".
-
-To take token:
-  expect toks as iterable[string].
-  expect pos as number.
-  expect want as string.
-  Set tok to token text using toks and pos.
-  Set ok to tok is equal to want.
-  If negate using ok:
-    Set dead to halt using "unexpected token".
-  return pos plus 1.
 
 To is ident token:
   expect tok as string.
@@ -127,7 +116,7 @@ To parse return from:
   If tok is equal to ";":
     Set after to nxt plus 1.
     return {"stmt": "(return)", "next": after}.
-  Set e_r to parse binary from using toks and nxt and 0 and types.
+  Set e_r to parse expr from using toks and nxt and types.
   Set node to e_r["node"].
   Set semi_pos to e_r["next"].
   Set semi_next to take token using toks and semi_pos and ";".
@@ -141,7 +130,7 @@ To parse if from:
   expect types as object.
   Set open_pos to pos plus 1.
   Set open_next to take token using toks and open_pos and "(".
-  Set e_r to parse binary from using toks and open_next and 0 and types.
+  Set e_r to parse expr from using toks and open_next and types.
   Set cond to e_r["node"].
   Set close_pos to e_r["next"].
   Set body_start to take token using toks and close_pos and ")".
@@ -170,7 +159,7 @@ To parse while from:
   expect types as object.
   Set open_pos to pos plus 1.
   Set open_next to take token using toks and open_pos and "(".
-  Set e_r to parse binary from using toks and open_next and 0 and types.
+  Set e_r to parse expr from using toks and open_next and types.
   Set cond to e_r["node"].
   Set close_pos to e_r["next"].
   Set body_start to take token using toks and close_pos and ")".
@@ -198,7 +187,7 @@ To parse decl from:
     Set dead to halt using "array declarations not ported".
   If tok is equal to "=":
     Set val_start to after_name plus 1.
-    Set e_r to parse binary from using toks and val_start and 0 and types.
+    Set e_r to parse expr from using toks and val_start and types.
     Set node to e_r["node"].
     Set semi_pos to e_r["next"].
     Set semi_next to take token using toks and semi_pos and ";".
@@ -233,14 +222,14 @@ To parse assign from:
   Set is_eq to n2 is equal to "=".
   If is_eq:
     Set val_start to pos plus 3.
-    Set e_r to parse binary from using toks and val_start and 0 and types.
+    Set e_r to parse expr from using toks and val_start and types.
     Set node to e_r["node"].
     Set semi_pos2 to e_r["next"].
     Set semi_next2 to take token using toks and semi_pos2 and term.
     Set stmt to compound node using n1 and name and ty and node.
     return {"stmt": stmt, "next": semi_next2}.
   Set val_next to take token using toks and n1_pos and "=".
-  Set e_r to parse binary from using toks and val_next and 0 and types.
+  Set e_r to parse expr from using toks and val_next and types.
   Set node to e_r["node"].
   Set semi_pos3 to e_r["next"].
   Set semi_next3 to take token using toks and semi_pos3 and term.
@@ -335,7 +324,7 @@ To parse switch cases from:
     return {"body": "", "next": pos}.
   If tok is equal to "case":
     Set vpos to pos plus 1.
-    Set vr to parse binary from using toks and vpos and 0 and types.
+    Set vr to parse expr from using toks and vpos and types.
     Set val_node to vr["node"].
     Set colon_pos to vr["next"].
     Set body_start to take token using toks and colon_pos and ":".
@@ -386,7 +375,7 @@ To parse switch from:
   expect types as object.
   Set open_pos to pos plus 1.
   Set open_next to take token using toks and open_pos and "(".
-  Set er to parse binary from using toks and open_next and 0 and types.
+  Set er to parse expr from using toks and open_next and types.
   Set disc to er["node"].
   Set close_pos to er["next"].
   Set brace_pos to take token using toks and close_pos and ")".
@@ -415,7 +404,7 @@ To parse do from:
   Set wpos to body_r["next"].
   Set wnext to take token using toks and wpos and "while".
   Set open_next to take token using toks and wnext and "(".
-  Set er to parse binary from using toks and open_next and 0 and types.
+  Set er to parse expr from using toks and open_next and types.
   Set cond to er["node"].
   Set close_pos to er["next"].
   Set after_close to take token using toks and close_pos and ")".
@@ -453,7 +442,7 @@ To parse for from:
   Set after_cond to cstart.
   Set no_cond to ctok is equal to ";".
   If negate using no_cond:
-    Set er to parse binary from using toks and cstart and 0 and types.
+    Set er to parse expr from using toks and cstart and types.
     Set cond_text to er["node"].
     Set after_cond to er["next"].
   Set semi_next to take token using toks and after_cond and ";".

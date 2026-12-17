@@ -2,6 +2,7 @@ using core.
 using reverse.
 
 Export token text.
+Export take token.
 
 To token text:
   expect toks as iterable[string].
@@ -10,3 +11,13 @@ To token text:
   If at least using pos and n:
     return "".
   return item at using toks and pos.
+
+To take token:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect want as string.
+  Set tok to token text using toks and pos.
+  Set ok to tok is equal to want.
+  If negate using ok:
+    Set dead to halt using "unexpected token".
+  return pos plus 1.
