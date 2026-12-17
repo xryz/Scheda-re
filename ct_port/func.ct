@@ -11,11 +11,13 @@ Export parse function text.
 To parse function text:
   expect tokens_text as string.
   Set toks to split text using tokens_text and " ".
-  Set sig to parse signature from using toks and 0.
+  Set types_map to {}.
+  Set defs to parse struct defs using toks and 0 and types_map.
+  Set start to defs["next"].
+  Set sig to parse signature env using toks and start and types_map.
   Set ret to sig["return_type"].
   Set name to sig["name"].
   Set params to sig["params"].
-  Set types_map to sig["types"].
   Set sig_next to sig["next"].
   Set open_next to take token using toks and sig_next and "{".
   Set body_r to parse stmts from using toks and open_next and types_map.

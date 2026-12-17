@@ -102,7 +102,7 @@ def check_lexer(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 def _sexpr(n):
     from cleartext_re.ir import (IRBinary, IRBoolean, IRFloat, IRInteger, RECall,
                                  REBinary, REReference, REUnary)
-    t = n.resolved_type
+    t = n.resolved_type.replace(" ", "~")
     if isinstance(n, IRBoolean):
         return f"({t} bool {'true' if n.value else 'false'})"
     if isinstance(n, IRInteger):
@@ -113,11 +113,13 @@ def _sexpr(n):
         return f"({t} ref {n.name})"
     if isinstance(n, REUnary):
         return f"({t} un {n.operator} {_sexpr(n.operand)})"
-    from cleartext_re.ir import (REAddressOf, RECast, REDeref, REIndex, RETernary, REZero)
+    from cleartext_re.ir import (IRPropertyAccess, REAddressOf, RECast, REDeref, REIndex, RETernary, REZero)
     if isinstance(n, RECast):
         return f"({t} cast {_sexpr(n.operand)})"
     if isinstance(n, REIndex):
         return f"({t} index {_sexpr(n.collection)} {_sexpr(n.index)})"
+    if isinstance(n, IRPropertyAccess):
+        return f"({t} field {_sexpr(n.collection)} {n.property_name})"
     if isinstance(n, REZero):
         return f"({t} zero)"
     if isinstance(n, REAddressOf):
@@ -263,7 +265,10 @@ def _stmt_block_sx(body):
 
 def _stmt_sx(s):
     from cleartext_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
-                                 REIndexAssign, REPointerAssign, REWhile)
+                                 REFieldAssign, REIndexAssign, REPointerAssign, REWhile)
+    if isinstance(s, REFieldAssign):
+        ty = s.type.resolved_type if s.type else ""
+        return f"(fieldassign {ty} {s.collection.name} {s.field} {_sexpr(s.value)})"
     if isinstance(s, REIndexAssign):
         ty = s.type.resolved_type if s.type else ""
         return f"(idxassign {ty} {s.collection.name} {_sexpr(s.index)} {_sexpr(s.value)})"

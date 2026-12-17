@@ -268,3 +268,16 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `(int32[4] zero)`, index store `xs[i] = e;` (`REIndexAssign`); initialiser lists still refused —
   `check_stmts` **35/35 equal**; `check_func` **26/31 equal, 5 unported** (structs only).
 - Enhanced-CT: quote-aware paren scanning (`Show "(";` stays a string) — `verify.py` 5/5.
+
+
+## `.ct` port: structs (2026-12-17)
+
+- `ct_port/types.ct`: struct registry in the env map (`struct:Name` marker, `struct:Name.field` →
+  type), `parse struct defs` / `parse struct fields from`, `parse type with env` (handles
+  `struct Name`), `parse signature env` (signature parser now takes the env holding structs and
+  parameter types).
+- `ct_port/expr.ct`: field read `p.x` (`IRPropertyAccess`) in the postfix loop; types containing a
+  space are encoded with `~` in the S-expression type slot (`struct~Point`) so `node type` parses.
+- `ct_port/stmts.ct`: `struct Point p;` declaration zero `(struct~Point zero)`, field store
+  `p.x = e;` (`REFieldAssign`). `check_stmts` **35/35**; `check_func` **29/31 equal, 2 unported**
+  (only `initlist.c` and `initdesig.c` — braced initialiser lists — remain).

@@ -13,6 +13,11 @@ Export make binary node.
 Export make ref node.
 Export node type.
 
+To type token:
+  expect ty as string.
+  return replace text using ty and " " and "~".
+
+
 To ends with text:
   expect s as string.
   expect suffix as string.
@@ -48,7 +53,8 @@ To is pointer type:
 To make addr node:
   expect ty as string.
   expect operand as string.
-  Set a to text together using "(" and ty.
+  Set enc to type token using ty.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " addr ".
   Set c to text together using b and operand.
   return text together using c and ")".
@@ -56,7 +62,8 @@ To make addr node:
 To make deref node:
   expect ty as string.
   expect operand as string.
-  Set a to text together using "(" and ty.
+  Set enc to type token using ty.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " deref ".
   Set c to text together using b and operand.
   return text together using c and ")".
@@ -250,7 +257,8 @@ To binary result_type:
 To make cast node:
   expect ty as string.
   expect operand as string.
-  Set a to text together using "(" and ty.
+  Set enc to type token using ty.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " cast ".
   Set c to text together using b and operand.
   return text together using c and ")".
@@ -290,7 +298,8 @@ To make binary node:
       If negate using zero_ok2:
         Set dead to halt using "pointer comparison only against literal zero".
   Set result_type to binary result_type using op and lt and rt.
-  Set a to text together using "(" and result_type.
+  Set enc to type token using result_type.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " bin ".
   Set c to text together using b and op.
   Set d to text together using c and " ".
@@ -303,7 +312,8 @@ To make unary node:
   expect op as string.
   expect result_type as string.
   expect operand as string.
-  Set a to text together using "(" and result_type.
+  Set enc to type token using result_type.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " un ".
   Set c to text together using b and op.
   Set d to text together using c and " ".
@@ -313,7 +323,8 @@ To make unary node:
 To make ref node:
   expect t as string.
   expect name as string.
-  Set a to text together using "(" and t.
+  Set enc to type token using t.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " ref ".
   Set c to text together using b and name.
   return text together using c and ")".
@@ -374,11 +385,24 @@ To parse call from:
   Set after to args_r["next"].
   return {"node": node, "next": after}.
 
+To make field node:
+  expect fty as string.
+  expect node as string.
+  expect field as string.
+  Set enc to type token using fty.
+  Set a to text together using "(" and enc.
+  Set b to text together using a and " field ".
+  Set c to text together using b and node.
+  Set d to text together using c and " ".
+  Set e to text together using d and field.
+  return text together using e and ")".
+
 To make index node:
   expect elem as string.
   expect coll as string.
   expect idx as string.
-  Set a to text together using "(" and elem.
+  Set enc to type token using elem.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " index ".
   Set c to text together using b and coll.
   Set d to text together using c and " ".
@@ -406,7 +430,25 @@ To postfix loop:
     Set combined to make index node using elem and node and idx_node.
     return postfix loop using toks and after and combined and types.
   If tok is equal to ".":
-    Set dead to halt using "field access not ported".
+    Set fname_pos to pos plus 1.
+    Set field to token text using toks and fname_pos.
+    Set after to fname_pos plus 1.
+    Set rt to node type using node.
+    Set head to slice of using rt and 0 and 7.
+    Set is_struct to head is equal to "struct~".
+    If negate using is_struct:
+      Set dead to halt using "field access on non-struct".
+    Set rn to length of using rt.
+    Set sname to slice of using rt and 7 and rn.
+    Set key to text together using "struct:" and sname.
+    Set dot to text together using "." and field.
+    Set fkey to text together using key and dot.
+    Set has_field to map has using types and fkey.
+    If negate using has_field:
+      Set dead to halt using "unknown field".
+    Set fty to map get using types and fkey and "unknown".
+    Set combined to make field node using fty and node and field.
+    return postfix loop using toks and after and combined and types.
   return {"node": node, "next": pos}.
 
 To parse primary from:
@@ -422,7 +464,7 @@ To parse primary from:
     Set second to token text using toks and nxt.
     Set maybe_type to is type word using second.
     If maybe_type:
-      Set type_r to parse type from using toks and nxt.
+      Set type_r to parse type with env using toks and nxt and types.
       Set cast_ty to type_r["type"].
       Set ty_len to length of using cast_ty.
       Set last_pos to ty_len minus 1.
@@ -592,7 +634,8 @@ To make ternary node:
   expect cond as string.
   expect then_node as string.
   expect else_node as string.
-  Set a to text together using "(" and result_type.
+  Set enc to type token using result_type.
+  Set a to text together using "(" and enc.
   Set b to text together using a and " ternary ".
   Set c to text together using b and cond.
   Set d to text together using c and " ".

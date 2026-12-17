@@ -3,6 +3,10 @@ using reverse.
 use tokens.
 
 Export is type word.
+Export parse type with env.
+Export parse struct defs.
+Export parse struct fields from.
+Export parse signature env.
 Export parse type from.
 Export parse param list from.
 Export parse signature from.
@@ -182,6 +186,71 @@ To parse type from:
     return {"type": joined, "next": after_star}.
   return {"type": resolved, "next": nxt}.
 
+To parse type with env:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect env as object.
+  Set tok to token text using toks and pos.
+  If tok is equal to "struct":
+    Set name_pos to pos plus 1.
+    Set sname to token text using toks and name_pos.
+    Set key to text together using "struct:" and sname.
+    Set known to map has using env and key.
+    If negate using known:
+      Set dead to halt using "unknown struct".
+    Set after to name_pos plus 1.
+    Set full to text together using "struct " and sname.
+    return {"type": full, "next": after}.
+  return parse type from using toks and pos.
+
+To parse struct fields from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect env as object.
+  expect sname as string.
+  Set tok to token text using toks and pos.
+  If tok is equal to "}":
+    Set after_close to pos plus 1.
+    Set semi_next to take token using toks and after_close and ";".
+    return {"next": semi_next}.
+  Set type_r to parse type with env using toks and pos and env.
+  Set fty to type_r["type"].
+  Set fname_pos to type_r["next"].
+  Set fname to token text using toks and fname_pos.
+  Set semi_pos to fname_pos plus 1.
+  Set semi_next to take token using toks and semi_pos and ";".
+  Set pre to text together using "struct:" and sname.
+  Set dotted to text together using pre and ".".
+  Set fkey to text together using dotted and fname.
+  Set marked to map put using env and fkey and fty.
+  return parse struct fields from using toks and semi_next and env and sname.
+
+To parse struct defs:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect env as object.
+  Set tok to token text using toks and pos.
+  Set tok2_pos to pos plus 2.
+  Set tok2 to token text using toks and tok2_pos.
+  Set is_struct to tok is equal to "struct".
+  Set is_brace to tok2 is equal to "{".
+  Set start to false.
+  If is_struct:
+    If is_brace:
+      Set start to true.
+  If negate using start:
+    return {"next": pos}.
+  Set name_pos to pos plus 1.
+  Set sname to token text using toks and name_pos.
+  Set marker to text together using "struct:" and sname.
+  Set marked to map put using env and marker and "ok".
+  Set fields_pos to pos plus 3.
+  Set fr to parse struct fields from using toks and fields_pos and env and sname.
+  Set after to fr["next"].
+  Set rest to parse struct defs using toks and after and env.
+  Set next_pos to rest["next"].
+  return {"next": next_pos}.
+
 To parse param list from:
   expect toks as iterable[string].
   expect pos as number.
@@ -196,7 +265,7 @@ To parse param list from:
     If after_void is equal to ")":
       Set after_close to nxt plus 1.
       return {"params": "", "next": after_close}.
-  Set type_r to parse type from using toks and pos.
+  Set type_r to parse type with env using toks and pos and types.
   Set ty to type_r["type"].
   Set name_pos to type_r["next"].
   Set name to token text using toks and name_pos.
@@ -222,11 +291,11 @@ To parse param list from:
   Set next_pos to after_name plus 1.
   return {"params": entry, "next": next_pos}.
 
-To parse signature from:
+To parse signature env:
   expect toks as iterable[string].
   expect pos as number.
-  Set types to {}.
-  Set type_r to parse type from using toks and pos.
+  expect env as object.
+  Set type_r to parse type with env using toks and pos and env.
   Set ret to type_r["type"].
   Set name_pos to type_r["next"].
   Set name to token text using toks and name_pos.
@@ -236,10 +305,16 @@ To parse signature from:
   If negate using ok_open:
     Set dead to halt using "expected open paren".
   Set params_pos to open_pos plus 1.
-  Set params_r to parse param list from using toks and params_pos and types.
+  Set params_r to parse param list from using toks and params_pos and env.
   Set params_text to params_r["params"].
   Set after to params_r["next"].
-  return {"return_type": ret, "name": name, "params": params_text, "types": types, "next": after}.
+  return {"return_type": ret, "name": name, "params": params_text, "types": env, "next": after}.
+
+To parse signature from:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set env to {}.
+  return parse signature env using toks and pos and env.
 
 To parse signature text:
   expect tokens_text as string.

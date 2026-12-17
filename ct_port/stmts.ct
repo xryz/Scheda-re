@@ -35,6 +35,13 @@ To zero node:
     Set pre to text together using "(" and ty.
     Set mid to text together using pre and " zero".
     return text together using mid and ")".
+  Set zhead to slice of using ty and 0 and 7.
+  Set is_struct_ty to zhead is equal to "struct ".
+  If is_struct_ty:
+    Set enc_ty to replace text using ty and " " and "~".
+    Set sp to text together using "(" and enc_ty.
+    Set sm to text together using sp and " zero".
+    return text together using sm and ")".
   Set zn to length of using ty.
   Set zl to zn minus 1.
   Set zch to slice of using ty and zl and zn.
@@ -208,7 +215,7 @@ To parse decl from:
   expect toks as iterable[string].
   expect pos as number.
   expect types as object.
-  Set r to parse type from using toks and pos.
+  Set r to parse type with env using toks and pos and types.
   Set base_ty to r["type"].
   Set name_pos to r["next"].
   Set name to token text using toks and name_pos.
@@ -248,6 +255,37 @@ To parse assign from:
   Set n2_pos to pos plus 2.
   Set n2 to token text using toks and n2_pos.
   Set ty to map get using types and name and "".
+  If n1 is equal to ".":
+    Set field_pos to pos plus 2.
+    Set field to token text using toks and field_pos.
+    Set after_field to field_pos plus 1.
+    Set val_start_f to take token using toks and after_field and "=".
+    Set e_r to parse expr from using toks and val_start_f and types.
+    Set node to e_r["node"].
+    Set semi_pos to e_r["next"].
+    Set semi_next to take token using toks and semi_pos and term.
+    Set thead to slice of using ty and 0 and 7.
+    Set is_struct to thead is equal to "struct ".
+    If negate using is_struct:
+      Set dead to halt using "field store on non-struct".
+    Set tn to length of using ty.
+    Set sname to slice of using ty and 7 and tn.
+    Set key to text together using "struct:" and sname.
+    Set dot to text together using "." and field.
+    Set fkey to text together using key and dot.
+    Set has_field to map has using types and fkey.
+    If negate using has_field:
+      Set dead to halt using "unknown field".
+    Set fty to map get using types and fkey and "unknown".
+    Set pre to text together using "(fieldassign " and fty.
+    Set a to text together using pre and " ".
+    Set b to text together using a and name.
+    Set c to text together using b and " ".
+    Set d to text together using c and field.
+    Set e to text together using d and " ".
+    Set f to text together using e and node.
+    Set stmt to text together using f and ")".
+    return {"stmt": stmt, "next": semi_next}.
   If n1 is equal to "[":
     Set idx_start to pos plus 2.
     Set idx_r to parse expr from using toks and idx_start and types.
@@ -619,8 +657,6 @@ To parse stmt from:
     Set block to block text using r["body"].
     Set next_pos to r["next"].
     return {"stmt": block, "next": next_pos}.
-  If tok is equal to "struct":
-    Set dead to halt using "struct declarations not ported".
   Set pos1 to pos plus 1.
   Set after_tok to token text using toks and pos1.
   Set after_same to after_tok is equal to tok.
@@ -631,6 +667,8 @@ To parse stmt from:
     If after_same:
       return parse prefix incdec from using toks and pos and types and ";".
   Set type_start to is type word using tok.
+  If tok is equal to "struct":
+    Set type_start to true.
   If type_start:
     return parse decl from using toks and pos and types.
   Set ident to is ident token using tok.
