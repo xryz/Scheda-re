@@ -1,0 +1,1069 @@
+using core.
+using reverse.
+use emit_expr.
+
+Export emit zig expr text.
+Export emit zig function text.
+
+To z dec ty:
+  expect t as string.
+  If t is equal to "-":
+    return "".
+  return replace text using t and "~" and " ".
+
+To z type of:
+  expect ty as string.
+  Set n to length of using ty.
+  Set n1 to n minus 1.
+  Set last to slice of using ty and n1 and n.
+  If last is equal to "*":
+    Set base to slice of using ty and 0 and n1.
+    Set bz to z type of using base.
+    Set t1 to text together using "?*" and bz.
+    return t1.
+  If ty is equal to "boolean":
+    return "bool".
+  If ty is equal to "bool":
+    return "bool".
+  If ty is equal to "unknown":
+    return "i32".
+  Set blank to ty is equal to "".
+  If blank:
+    return "i32".
+  If ty is equal to "void":
+    return "void".
+  Set h7 to slice of using ty and 0 and 7.
+  If h7 is equal to "struct ":
+    return slice of using ty and 7 and n.
+  Set has_arr to text contains using ty and "[".
+  If has_arr:
+    Set br to find text using ty and "[".
+    Set base to slice of using ty and 0 and br.
+    Set br1 to br plus 1.
+    Set rest to slice of using ty and br1 and n.
+    Set ntxt to replace text using rest and "]" and "".
+    Set bz to z type of using base.
+    Set a to text together using "[" and ntxt.
+    Set b to text together using a and "]".
+    return text together using b and bz.
+  If ty is equal to "int8":
+    return "i8".
+  If ty is equal to "int16":
+    return "i16".
+  If ty is equal to "int32":
+    return "i32".
+  If ty is equal to "int64":
+    return "i64".
+  If ty is equal to "uint8":
+    return "u8".
+  If ty is equal to "uint16":
+    return "u16".
+  If ty is equal to "uint32":
+    return "u32".
+  If ty is equal to "uint64":
+    return "u64".
+  If ty is equal to "float32":
+    return "f32".
+  If ty is equal to "float64":
+    return "f64".
+  Set dead to halt using "no Zig type for IR type".
+  return "".
+
+To z shift bits:
+  expect bits as number.
+  If bits is equal to 8:
+    return 3.
+  If bits is equal to 16:
+    return 4.
+  If bits is equal to 32:
+    return 5.
+  If bits is equal to 64:
+    return 6.
+  return 5.
+
+To z as int:
+  expect target as string.
+  expect value as string.
+  If target is equal to "bool":
+    return value.
+  Set a to text together using "@as(" and target.
+  Set b to text together using a and ", @intFromBool(".
+  Set c to text together using b and value.
+  return text together using c and "))".
+
+To z truthy:
+  expect zt as string.
+  expect s as string.
+  If zt is equal to "bool":
+    return s.
+  Set h2 to slice of using zt and 0 and 2.
+  If h2 is equal to "?*":
+    Set a to text together using "(" and s.
+    return text together using a and " != null)".
+  Set b to text together using "(" and s.
+  return text together using b and " != 0)".
+
+To z is digit:
+  expect ch as string.
+  Set code to character code using ch.
+  Set ge to at least using code and 48.
+  Set le to at most using code and 57.
+  return both using ge and le.
+
+To z is int zt:
+  expect zt as string.
+  Set n to length of using zt.
+  If n is less than 2:
+    return false.
+  Set h1 to slice of using zt and 0 and 1.
+  Set ok_h1 to h1 is equal to "i".
+  Set ok_h2 to h1 is equal to "u".
+  Set head_ok to either using ok_h1 and ok_h2.
+  If negate using head_ok:
+    return false.
+  Set rest to slice of using zt and 1 and n.
+  Set all_ok to true.
+  Set rl to length of using rest.
+  Set rl1 to rl minus 1.
+  Repeat for each idx in range numbers using 0 and rl1:
+    Set ch1 to idx plus 1.
+    Set ch to slice of using rest and idx and ch1.
+    Set d to z is digit using ch.
+    If negate using d:
+      Set all_ok to false.
+  return all_ok.
+
+To z bit width:
+  expect zt as string.
+  Set n to length of using zt.
+  Set rest to slice of using zt and 1 and n.
+  return integer value using rest.
+
+To z store:
+  expect node_ty as string.
+  expect s as string.
+  expect target as string.
+  Set src to z type of using node_ty.
+  If target is equal to "bool":
+    return z truthy using src and s.
+  If src is equal to "bool":
+    return z as int using target and s.
+  Set src_n to length of using src.
+  Set tgt_n to length of using target.
+  Set src_int to z is int zt using src.
+  Set tgt_int to z is int zt using target.
+  Set both_int to both using src_int and tgt_int.
+  If negate using both_int:
+    return s.
+  Set src_eq to src is equal to target.
+  If src_eq:
+    return s.
+  Set sb to z bit width using src.
+  Set tb to z bit width using target.
+  Set b1 to text together using "@as(" and target.
+  Set b2 to text together using b1 and ", @".
+  Set same_b to sb is equal to tb.
+  If same_b:
+    Set c to text together using b2 and "bitCast(".
+    Set d to text together using c and s.
+    return text together using d and "))".
+  Set tb_lt to tb is less than sb.
+  If tb_lt:
+    Set c to text together using b2 and "truncate(".
+    Set d to text together using c and s.
+    return text together using d and "))".
+  Set c to text together using b2 and "intCast(".
+  Set d to text together using c and s.
+  return text together using d and "))".
+
+To z node from:
+  expect toks as iterable[string].
+  expect pos as number.
+  Set n1 to pos plus 1.
+  Set n2 to pos plus 2.
+  Set typ to item at using toks and n1.
+  Set kind to item at using toks and n2.
+  Set dtyp to z dec ty using typ.
+  Set n3 to pos plus 3.
+  Set atom to item at using toks and n3.
+  If kind is equal to "int":
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  If kind is equal to "float":
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  If kind is equal to "bool":
+    Set lnxt to pos plus 5.
+    If atom is equal to "true":
+      return {"text": "true", "next": lnxt}.
+    return {"text": "false", "next": lnxt}.
+  If kind is equal to "ref":
+    Set lnxt to pos plus 5.
+    return {"text": atom, "next": lnxt}.
+  Set is_call to kind is equal to "call".
+  If is_call:
+    Set cur to pos plus 4.
+    Set acc to "".
+    Set done to false.
+    Set close_pos to cur.
+    Repeat for each step in range numbers using 0 and 1000:
+      Set active to negate using done.
+      If active:
+        Set t to item at using toks and cur.
+        If t is equal to ")":
+          Set done to true.
+          Set close_pos to cur.
+        Otherwise:
+          Set r to z node from using toks and cur.
+          Set piece to r["text"].
+          Set nxt to r["next"].
+          Set acc_empty to acc is equal to "".
+          If acc_empty:
+            Set acc to piece.
+          Otherwise:
+            Set sp to text together using acc and ", ".
+            Set acc to text together using sp and piece.
+          Set cur to nxt.
+    Set a to text together using atom and "(".
+    Set b to text together using a and acc.
+    Set text to text together using b and ")".
+    Set after_c to close_pos plus 1.
+    return {"text": text, "next": after_c}.
+  Set is_zero to kind is equal to "zero".
+  If is_zero:
+    Set lnxt to pos plus 4.
+    Set zn to length of using dtyp.
+    Set zn1 to zn minus 1.
+    Set zlast to slice of using dtyp and zn1 and zn.
+    If zlast is equal to "*":
+      return {"text": "null", "next": lnxt}.
+    Set zt to z type of using dtyp.
+    Set a to text together using "std.mem.zeroes(" and zt.
+    Set text to text together using a and ")".
+    return {"text": text, "next": lnxt}.
+  Set is_un to kind is equal to "un".
+  If is_un:
+    Set opos to pos plus 4.
+    Set r to z node from using toks and opos.
+    Set a to r["text"].
+    Set __z1 to opos plus 1.
+    Set oty_enc to item at using toks and __z1.
+    Set oty to z dec ty using oty_enc.
+    Set ozt to z type of using oty.
+    Set zt to z type of using dtyp.
+    Set next_u to r["next"] plus 1.
+    If atom is equal to "!":
+      Set ot to z truthy using ozt and a.
+      Set bang to text together using "!" and ot.
+      Set text to z as int using zt and bang.
+      return {"text": text, "next": next_u}.
+    If atom is equal to "~":
+      Set t1 to text together using "(~" and a.
+      Set text to text together using t1 and ")".
+      return {"text": text, "next": next_u}.
+    If atom is equal to "-":
+      Set h1 to slice of using zt and 0 and 1.
+      If h1 is equal to "u":
+        Set u1 to text together using "(@as(" and zt.
+        Set u2 to text together using u1 and ", 0) -% ".
+        Set u3 to text together using u2 and a.
+        Set text to text together using u3 and ")".
+        return {"text": text, "next": next_u}.
+      If h1 is equal to "f":
+        Set f1 to text together using "(-" and a.
+        Set text to text together using f1 and ")".
+        return {"text": text, "next": next_u}.
+      Set m1 to text together using "(-%" and a.
+      Set text to text together using m1 and ")".
+      return {"text": text, "next": next_u}.
+    Set dead to halt using "unknown unary operator".
+  Set is_cast to kind is equal to "cast".
+  If is_cast:
+    Set opos to pos plus 3.
+    Set r to z node from using toks and opos.
+    Set inner to r["text"].
+    Set __z2 to opos plus 1.
+    Set oty_enc to item at using toks and __z2.
+    Set oty to z dec ty using oty_enc.
+    Set src to z type of using oty.
+    Set tgt to z type of using dtyp.
+    Set next_c to r["next"] plus 1.
+    Set same to tgt is equal to src.
+    If same:
+      return {"text": inner, "next": next_c}.
+    If tgt is equal to "bool":
+      Set b1 to text together using "(" and inner.
+      Set b2 to text together using b1 and " != 0)".
+      return {"text": b2, "next": next_c}.
+    Set th1 to slice of using tgt and 0 and 1.
+    Set sh1 to slice of using src and 0 and 1.
+    If th1 is equal to "f":
+      If sh1 is equal to "f":
+        Set a to text together using "@as(" and tgt.
+        Set b to text together using a and ", @floatCast(".
+        Set c to text together using b and inner.
+        Set text to text together using c and "))".
+        return {"text": text, "next": next_c}.
+      If src is equal to "bool":
+        Set a to text together using "@as(" and tgt.
+        Set b to text together using a and ", @floatCast(@as(u1, @intFromBool(".
+        Set c to text together using b and inner.
+        Set text to text together using c and "))))".
+        return {"text": text, "next": next_c}.
+      Set a to text together using "@as(" and tgt.
+      Set b to text together using a and ", @floatFromInt(".
+      Set c to text together using b and inner.
+      Set text to text together using c and "))".
+      return {"text": text, "next": next_c}.
+    If sh1 is equal to "f":
+      Set a to text together using "@as(" and tgt.
+      Set b to text together using a and ", @intFromFloat(".
+      Set c to text together using b and inner.
+      Set text to text together using c and "))".
+      return {"text": text, "next": next_c}.
+    If src is equal to "bool":
+      Set a to text together using "@as(" and tgt.
+      Set b to text together using a and ", @intCast(@intFromBool(".
+      Set c to text together using b and inner.
+      Set text to text together using c and ")))".
+      return {"text": text, "next": next_c}.
+    Set src_n to length of using src.
+    Set tgt_n to length of using tgt.
+    Set sb to z bit width using src.
+    Set tb to z bit width using tgt.
+    Set a to text together using "@as(" and tgt.
+    Set b to text together using a and ", @".
+    If sb is equal to tb:
+      Set c to text together using b and "bitCast(".
+      Set d to text together using c and inner.
+      Set text to text together using d and "))".
+      return {"text": text, "next": next_c}.
+    Set tb_lt to tb is less than sb.
+    If tb_lt:
+      Set c to text together using b and "truncate(".
+      Set d to text together using c and inner.
+      Set text to text together using d and "))".
+      return {"text": text, "next": next_c}.
+    Set c to text together using b and "intCast(".
+    Set d to text together using c and inner.
+    Set text to text together using d and "))".
+    return {"text": text, "next": next_c}.
+  Set is_field to kind is equal to "field".
+  If is_field:
+    Set cpos to pos plus 3.
+    Set cr to z node from using toks and cpos.
+    Set fname to item at using toks and cr["next"].
+    Set fn1 to cr["next"] plus 1.
+    Set after to fn1 plus 1.
+    Set a to text together using cr["text"] and ".".
+    Set text to text together using a and fname.
+    return {"text": text, "next": after}.
+  Set is_index to kind is equal to "index".
+  If is_index:
+    Set cpos to pos plus 3.
+    Set cr to z node from using toks and cpos.
+    Set ir to z node from using toks and cr["next"].
+    Set after to ir["next"] plus 1.
+    Set ipos to cr["next"].
+    Set __z3 to ipos plus 2.
+    Set ikind to item at using toks and __z3.
+    Set __z4 to ipos plus 3.
+    Set iatom to item at using toks and __z4.
+    Set lit to ikind is equal to "int".
+    Set a to text together using cr["text"] and "[".
+    If lit:
+      Set b to text together using a and iatom.
+      Set text to text together using b and "]".
+      return {"text": text, "next": after}.
+    Set b to text together using a and "@as(usize, @intCast(".
+    Set c to text together using b and ir["text"].
+    Set text to text together using c and "))]".
+    return {"text": text, "next": after}.
+  Set is_tern to kind is equal to "ternary".
+  If is_tern:
+    Set cpos to pos plus 3.
+    Set r1 to z node from using toks and cpos.
+    Set r2 to z node from using toks and r1["next"].
+    Set r3 to z node from using toks and r2["next"].
+    Set after to r3["next"] plus 1.
+    Set __z5 to cpos plus 1.
+    Set cty_enc to item at using toks and __z5.
+    Set cty to z dec ty using cty_enc.
+    Set czt to z type of using cty.
+    Set ccond to z truthy using czt and r1["text"].
+    Set a to text together using "(if (" and ccond.
+    Set b to text together using a and ") ".
+    Set c to text together using b and r2["text"].
+    Set d to text together using c and " else ".
+    Set e to text together using d and r3["text"].
+    Set text to text together using e and ")".
+    return {"text": text, "next": after}.
+  Set is_addr to kind is equal to "addr".
+  If is_addr:
+    Set apos to pos plus 3.
+    Set r to z node from using toks and apos.
+    Set a to text together using "(&" and r["text"].
+    Set text to text together using a and ")".
+    Set after to r["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set is_deref to kind is equal to "deref".
+  If is_deref:
+    Set ppos to pos plus 3.
+    Set r to z node from using toks and ppos.
+    Set a to text together using "(" and r["text"].
+    Set text to text together using a and ").?.*".
+    Set after to r["next"] plus 1.
+    return {"text": text, "next": after}.
+  Set is_bin to kind is equal to "bin".
+  If is_bin:
+    Set lpos to pos plus 4.
+    Set lr to z node from using toks and lpos.
+    Set rpos to lr["next"].
+    Set rr to z node from using toks and rpos.
+    Set after to rr["next"] plus 1.
+    Set __z6 to lpos plus 1.
+    Set lty_enc to item at using toks and __z6.
+    Set __z7 to rpos plus 1.
+    Set rty_enc to item at using toks and __z7.
+    Set lty to z dec ty using lty_enc.
+    Set rty to z dec ty using rty_enc.
+    Set lz to z type of using lty.
+    Set rz to z type of using rty.
+    Set ln to length of using lty.
+    Set ln1 to ln minus 1.
+    Set llast to slice of using lty and ln1 and ln.
+    Set rn to length of using rty.
+    Set rn1 to rn minus 1.
+    Set rlast to slice of using rty and rn1 and rn.
+    Set lptr to llast is equal to "*".
+    Set rptr to rlast is equal to "*".
+    Set any_ptr to either using lptr and rptr.
+    Set a to lr["text"].
+    Set b to rr["text"].
+    If any_ptr:
+      Set ptr_text to a.
+      Set other_pos to rpos.
+      If negate using lptr:
+        Set ptr_text to b.
+        Set other_pos to lpos.
+      Set __z8 to other_pos plus 2.
+      Set okind to item at using toks and __z8.
+      Set __z9 to other_pos plus 3.
+      Set oatom to item at using toks and __z9.
+      Set ok_int to okind is equal to "int".
+      Set ok_zero to oatom is equal to "0".
+      Set is_izero to both using ok_int and ok_zero.
+      If is_izero:
+        Set is_eq to atom is equal to "==".
+        If is_eq:
+          Set t1 to text together using "(" and ptr_text.
+          Set text to text together using t1 and " == null)".
+          return {"text": text, "next": after}.
+        Set t2 to text together using "(" and ptr_text.
+        Set text to text together using t2 and " != null)".
+        return {"text": text, "next": after}.
+      Set p1 to text together using "(" and a.
+      Set p2 to text together using p1 and " ".
+      Set p3 to text together using p2 and atom.
+      Set p4 to text together using p3 and " ".
+      Set p5 to text together using p4 and b.
+      Set text to text together using p5 and ")".
+      return {"text": text, "next": after}.
+    Set zt to z type of using dtyp.
+    Set is_cmp to false.
+    If atom is equal to "==":
+      Set is_cmp to true.
+    If atom is equal to "!=":
+      Set is_cmp to true.
+    If atom is equal to "<":
+      Set is_cmp to true.
+    If atom is equal to "<=":
+      Set is_cmp to true.
+    If atom is equal to ">":
+      Set is_cmp to true.
+    If atom is equal to ">=":
+      Set is_cmp to true.
+    If is_cmp:
+      Set c1 to text together using "(" and a.
+      Set c2 to text together using c1 and " ".
+      Set c3 to text together using c2 and atom.
+      Set c4 to text together using c3 and " ".
+      Set c5 to text together using c4 and b.
+      Set text to text together using c5 and ")".
+      return {"text": text, "next": after}.
+    If atom is equal to "&&":
+      Set lt to z truthy using lz and a.
+      Set rt to z truthy using rz and b.
+      Set t1 to text together using "(" and lt.
+      Set t2 to text together using t1 and " and ".
+      Set t3 to text together using t2 and rt.
+      Set t4 to text together using t3 and ")".
+      Set text to z as int using zt and t4.
+      return {"text": text, "next": after}.
+    If atom is equal to "||":
+      Set lt to z truthy using lz and a.
+      Set rt to z truthy using rz and b.
+      Set t1 to text together using "(" and lt.
+      Set t2 to text together using t1 and " or ".
+      Set t3 to text together using t2 and rt.
+      Set t4 to text together using t3 and ")".
+      Set text to z as int using zt and t4.
+      return {"text": text, "next": after}.
+    Set zh1 to slice of using zt and 0 and 1.
+    If zh1 is equal to "f":
+      Set fok to false.
+      If atom is equal to "+":
+        Set fok to true.
+      If atom is equal to "-":
+        Set fok to true.
+      If atom is equal to "*":
+        Set fok to true.
+      If atom is equal to "/":
+        Set fok to true.
+      If negate using fok:
+        Set dead to halt using "float operator not in the slice".
+      Set f1 to text together using "(" and a.
+      Set f2 to text together using f1 and " ".
+      Set f3 to text together using f2 and atom.
+      Set f4 to text together using f3 and " ".
+      Set f5 to text together using f4 and b.
+      Set text to text together using f5 and ")".
+      return {"text": text, "next": after}.
+    Set wrap_ok to false.
+    If atom is equal to "+":
+      Set wrap_ok to true.
+    If atom is equal to "-":
+      Set wrap_ok to true.
+    If atom is equal to "*":
+      Set wrap_ok to true.
+    If wrap_ok:
+      Set w1 to text together using "(" and a.
+      Set w2 to text together using w1 and " ".
+      Set w3 to text together using w2 and atom.
+      Set w4 to text together using w3 and "% ".
+      Set w5 to text together using w4 and b.
+      Set text to text together using w5 and ")".
+      return {"text": text, "next": after}.
+    If atom is equal to "/":
+      Set d1 to text together using "@divTrunc(" and a.
+      Set d2 to text together using d1 and ", ".
+      Set d3 to text together using d2 and b.
+      Set text to text together using d3 and ")".
+      return {"text": text, "next": after}.
+    If atom is equal to "%":
+      Set m1 to text together using "@rem(" and a.
+      Set m2 to text together using m1 and ", ".
+      Set m3 to text together using m2 and b.
+      Set text to text together using m3 and ")".
+      return {"text": text, "next": after}.
+    Set bit_ok to false.
+    If atom is equal to "&":
+      Set bit_ok to true.
+    If atom is equal to "|":
+      Set bit_ok to true.
+    If atom is equal to "^":
+      Set bit_ok to true.
+    If bit_ok:
+      Set b1 to text together using "(" and a.
+      Set b2 to text together using b1 and " ".
+      Set b3 to text together using b2 and atom.
+      Set b4 to text together using b3 and " ".
+      Set b5 to text together using b4 and b.
+      Set text to text together using b5 and ")".
+      return {"text": text, "next": after}.
+    Set shift_ok to false.
+    If atom is equal to "<<":
+      Set shift_ok to true.
+    Set is_shr to atom is equal to ">>".
+    If is_shr:
+      Set shift_ok to true.
+    If shift_ok:
+      Set __z10 to rpos plus 2.
+      Set rkind to item at using toks and __z10.
+      Set rlit to rkind is equal to "int".
+      If rlit:
+        Set s1 to text together using "(" and a.
+        Set s2 to text together using s1 and " ".
+        Set s3 to text together using s2 and atom.
+        Set s4 to text together using s3 and " ".
+        Set s5 to text together using s4 and b.
+        Set text to text together using s5 and ")".
+        return {"text": text, "next": after}.
+      Set bits to z bit width using zt.
+      Set sb to z shift bits using bits.
+      Set s1 to text together using "(" and a.
+      Set s2 to text together using s1 and " ".
+      Set s3 to text together using s2 and atom.
+      Set s4 to text together using s3 and " @as(u".
+      Set sb_text to text of using sb.
+      Set s5 to text together using s4 and sb_text.
+      Set s6 to text together using s5 and ", @intCast(".
+      Set s7 to text together using s6 and b.
+      Set text to text together using s7 and "))".
+      return {"text": text, "next": after}.
+    Set dead to halt using "unknown binary operator".
+  Set dead to halt using "unknown expr".
+  return {"text": "", "next": pos}.
+
+To emit zig expr text:
+  expect sexpr as string.
+  Set toks to sexpr tokens using sexpr.
+  Set r to z node from using toks and 0.
+  return r["text"].
+
+To z collect assigned:
+  expect toks as iterable[string].
+  Set m to {"~": 0}.
+  Set n to length of using toks.
+  Set n1 to n minus 1.
+  Repeat for each i in range numbers using 0 and n1:
+    Set t to item at using toks and i.
+    If t is equal to "assign":
+      Set __z11 to i plus 1.
+      Set m1 to item at using toks and __z11.
+      Set __z12 to i plus 2.
+      Set m2 to item at using toks and __z12.
+      If m1 is equal to "store":
+        Set __z13 to i plus 3.
+        Set nm to item at using toks and __z13.
+        Set m to map put using m and nm and 1.
+    If t is equal to "fieldassign":
+      Set __z14 to i plus 2.
+      Set nm to item at using toks and __z14.
+      Set m to map put using m and nm and 1.
+    If t is equal to "idxassign":
+      Set __z15 to i plus 2.
+      Set nm to item at using toks and __z15.
+      Set m to map put using m and nm and 1.
+    If t is equal to "addr":
+      Set __z16 to i plus 4.
+      Set nm to item at using toks and __z16.
+      Set m to map put using m and nm and 1.
+  return m.
+
+To z block from:
+  expect toks as iterable[string].
+  expect block_pos as number.
+  expect ind as number.
+  expect state as object.
+  Set cur to block_pos plus 2.
+  Set out to "".
+  Set done to false.
+  Repeat for each step in range numbers using 0 and 5000:
+    Set active to negate using done.
+    If active:
+      Set tok to item at using toks and cur.
+      If tok is equal to ")":
+        Set done to true.
+      Otherwise:
+        Set r to z stmt from using toks and cur and ind and state.
+        Set so to r["out"].
+        Set nxt to r["next"].
+        Set out to z add line using out and so.
+        Set cur to nxt.
+  Set after to cur plus 1.
+  return {"out": out, "next": after}.
+
+To z add line:
+  expect s as string.
+  expect ln as string.
+  Set blank to s is equal to "".
+  If blank:
+    return ln.
+  Set t to text together using s and "\n".
+  return text together using t and ln.
+
+To z stmt end from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect depth as number.
+  Set tok to item at using toks and pos.
+  Set nd to depth.
+  If tok is equal to "(":
+    Set nd to depth plus 1.
+  If tok is equal to ")":
+    Set nd to depth minus 1.
+  Set after to pos plus 1.
+  If nd is equal to 0:
+    return after.
+  return z stmt end from using toks and after and nd.
+
+To z pad:
+  expect ind as number.
+  Set pad to "".
+  Set any_ind to ind is greater than 0.
+  If any_ind:
+    Set idxs to range numbers using 1 and ind.
+    Repeat for each i in idxs:
+      Set pad to text together using pad and "    ".
+  return pad.
+
+To z stmt from:
+  expect toks as iterable[string].
+  expect pos as number.
+  expect ind as number.
+  expect state as object.
+  Set pad to z pad using ind.
+  Set __z17 to pos plus 1.
+  Set kind to item at using toks and __z17.
+  Set end_pos to z stmt end from using toks and pos and 0.
+  Set ret_ty to map get using state and "ret" and "i32".
+  Set assigned to map get using state and "assigned" and "".
+  If kind is equal to "return":
+    Set a_pos to pos plus 2.
+    Set a_tok to item at using toks and a_pos.
+    If a_tok is equal to ")":
+      Set line to text together using pad and "return;".
+      return {"out": line, "next": end_pos}.
+    Set r to z node from using toks and a_pos.
+    Set __z18 to a_pos plus 1.
+    Set nty_enc to item at using toks and __z18.
+    Set nty to z dec ty using nty_enc.
+    Set stored to z store using nty and r["text"] and ret_ty.
+    Set a1 to text together using pad and "return ".
+    Set a2 to text together using a1 and stored.
+    Set line to text together using a2 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_assign to kind is equal to "assign".
+  If is_assign:
+    Set __z19 to pos plus 2.
+    Set mode to item at using toks and __z19.
+    Set __z20 to pos plus 3.
+    Set tyenc to item at using toks and __z20.
+    Set ty_raw to z dec ty using tyenc.
+    Set ty to "i32".
+    Set ty_blank to ty_raw is equal to "".
+    If negate using ty_blank:
+      Set ty to z type of using ty_raw.
+    Set __z21 to pos plus 4.
+    Set name to item at using toks and __z21.
+    Set vpos to pos plus 5.
+    Set __z22 to vpos plus 2.
+    Set vkind to item at using toks and __z22.
+    Set __z23 to vpos plus 3.
+    Set vatom to item at using toks and __z23.
+    Set vr to z node from using toks and vpos.
+    Set __z24 to vpos plus 1.
+    Set nty_enc to item at using toks and __z24.
+    Set nty to z dec ty using nty_enc.
+    Set val to z store using nty and vr["text"] and ty.
+    Set trlen to length of using ty_raw.
+    Set trlen1 to trlen minus 1.
+    Set ty_last to "".
+    If trlen is greater than 0:
+      Set ty_last to slice of using ty_raw and trlen1 and trlen.
+    Set ty_ptr to ty_last is equal to "*".
+    Set v_int to vkind is equal to "int".
+    Set v_zero to vatom is equal to "0".
+    Set null_case to both using v_int and v_zero.
+    Set is_null to both using ty_ptr and null_case.
+    If is_null:
+      Set val to "null".
+    Set is_decl to mode is equal to "declared".
+    Set a1 to text together using pad and name.
+    If is_decl:
+      Set kw to "const".
+      Set is_mut to map has using assigned and name.
+      If is_mut:
+        Set kw to "var".
+      Set c1 to text together using pad and kw.
+      Set c2 to text together using c1 and " ".
+      Set c3 to text together using c2 and name.
+      Set c4 to text together using c3 and ": ".
+      Set c5 to text together using c4 and ty.
+      Set c6 to text together using c5 and " = ".
+      Set c7 to text together using c6 and val.
+      Set line to text together using c7 and ";".
+      return {"out": line, "next": end_pos}.
+    Set a2 to text together using a1 and " = ".
+    Set a3 to text together using a2 and val.
+    Set line to text together using a3 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_if to kind is equal to "if".
+  If is_if:
+    Set cpos to pos plus 2.
+    Set cr to z node from using toks and cpos.
+    Set __z25 to cpos plus 1.
+    Set cty_enc to item at using toks and __z25.
+    Set cty to z dec ty using cty_enc.
+    Set czt to z type of using cty.
+    Set cond to z truthy using czt and cr["text"].
+    Set nind to ind plus 1.
+    Set tb to z block from using toks and cr["next"] and nind and state.
+    Set h1 to text together using pad and "if (".
+    Set h2 to text together using h1 and cond.
+    Set head to text together using h2 and ") {".
+    Set out to z add line using "" and head.
+    Set t_empty to tb["out"] is equal to "".
+    If negate using t_empty:
+      Set out to z add line using out and tb["out"].
+    Set a3 to text together using pad and "}".
+    Set out to z add line using out and a3.
+    Set else_pos to tb["next"].
+    Set e2 to else_pos plus 2.
+    Set etok to item at using toks and e2.
+    Set e_empty to etok is equal to ")".
+    If e_empty:
+      return {"out": out, "next": end_pos}.
+    Set eb to z block from using toks and else_pos and nind and state.
+    Set a4 to text together using pad and "else {".
+    Set out to z add line using out and a4.
+    Set eb_empty to eb["out"] is equal to "".
+    If negate using eb_empty:
+      Set out to z add line using out and eb["out"].
+    Set a5 to text together using pad and "}".
+    Set out to z add line using out and a5.
+    return {"out": out, "next": end_pos}.
+  Set is_while to kind is equal to "while".
+  If is_while:
+    Set cpos to pos plus 2.
+    Set cr to z node from using toks and cpos.
+    Set __z26 to cpos plus 1.
+    Set cty_enc to item at using toks and __z26.
+    Set cty to z dec ty using cty_enc.
+    Set czt to z type of using cty.
+    Set cond to z truthy using czt and cr["text"].
+    Set nind to ind plus 1.
+    Set bb to z block from using toks and cr["next"] and nind and state.
+    Set h1 to text together using pad and "while (".
+    Set h2 to text together using h1 and cond.
+    Set head to text together using h2 and ") {".
+    Set out to z add line using "" and head.
+    Set b_empty to bb["out"] is equal to "".
+    If negate using b_empty:
+      Set out to z add line using out and bb["out"].
+    Set a3 to text together using pad and "}".
+    Set out to z add line using out and a3.
+    return {"out": out, "next": end_pos}.
+  If kind is equal to "break":
+    Set line to text together using pad and "break;".
+    return {"out": line, "next": end_pos}.
+  If kind is equal to "continue":
+    Set line to text together using pad and "continue;".
+    return {"out": line, "next": end_pos}.
+  Set is_field to kind is equal to "fieldassign".
+  If is_field:
+    Set __z27 to pos plus 2.
+    Set tyenc to item at using toks and __z27.
+    Set ty_raw to z dec ty using tyenc.
+    Set ty to "i32".
+    Set ty_blank to ty_raw is equal to "".
+    If negate using ty_blank:
+      Set ty to z type of using ty_raw.
+    Set __z28 to pos plus 3.
+    Set name to item at using toks and __z28.
+    Set __z29 to pos plus 4.
+    Set field to item at using toks and __z29.
+    Set vpos to pos plus 5.
+    Set __z30 to vpos plus 1.
+    Set nty_enc to item at using toks and __z30.
+    Set nty to z dec ty using nty_enc.
+    Set vr to z node from using toks and vpos.
+    Set stored to z store using nty and vr["text"] and ty.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and ".".
+    Set a3 to text together using a2 and field.
+    Set a4 to text together using a3 and " = ".
+    Set a5 to text together using a4 and stored.
+    Set line to text together using a5 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_idx to kind is equal to "idxassign".
+  If is_idx:
+    Set __z31 to pos plus 2.
+    Set tyenc to item at using toks and __z31.
+    Set ty_raw to z dec ty using tyenc.
+    Set ty to "i32".
+    Set ty_blank to ty_raw is equal to "".
+    If negate using ty_blank:
+      Set ty to z type of using ty_raw.
+    Set __z32 to pos plus 3.
+    Set name to item at using toks and __z32.
+    Set ipos to pos plus 4.
+    Set ir to z node from using toks and ipos.
+    Set vpos to ir["next"].
+    Set __z33 to vpos plus 1.
+    Set nty_enc to item at using toks and __z33.
+    Set nty to z dec ty using nty_enc.
+    Set vr to z node from using toks and vpos.
+    Set stored to z store using nty and vr["text"] and ty.
+    Set __z34 to ipos plus 2.
+    Set ikind to item at using toks and __z34.
+    Set __z35 to ipos plus 3.
+    Set iatom to item at using toks and __z35.
+    Set lit to ikind is equal to "int".
+    Set idx_text to text together using "@as(usize, @intCast(" and ir["text"].
+    Set idx_text to text together using idx_text and "))".
+    If lit:
+      Set idx_text to iatom.
+    Set a1 to text together using pad and name.
+    Set a2 to text together using a1 and "[".
+    Set a3 to text together using a2 and idx_text.
+    Set a4 to text together using a3 and "] = ".
+    Set a5 to text together using a4 and stored.
+    Set line to text together using a5 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_ptra to kind is equal to "ptrassign".
+  If is_ptra:
+    Set __z36 to pos plus 2.
+    Set tyenc to item at using toks and __z36.
+    Set ty_raw to z dec ty using tyenc.
+    Set ty to "i32".
+    Set ty_blank to ty_raw is equal to "".
+    If negate using ty_blank:
+      Set ty to z type of using ty_raw.
+    Set __z37 to pos plus 3.
+    Set name to item at using toks and __z37.
+    Set vpos to pos plus 4.
+    Set __z38 to vpos plus 1.
+    Set nty_enc to item at using toks and __z38.
+    Set nty to z dec ty using nty_enc.
+    Set vr to z node from using toks and vpos.
+    Set stored to z store using nty and vr["text"] and ty.
+    Set a1 to text together using pad and "(".
+    Set a2 to text together using a1 and name.
+    Set a3 to text together using a2 and ").?.* = ".
+    Set a4 to text together using a3 and stored.
+    Set line to text together using a4 and ";".
+    return {"out": line, "next": end_pos}.
+  Set is_do to kind is equal to "do".
+  If is_do:
+    Set cpos to pos plus 2.
+    Set cr to z node from using toks and cpos.
+    Set __z39 to cpos plus 1.
+    Set cty_enc to item at using toks and __z39.
+    Set cty to z dec ty using cty_enc.
+    Set czt to z type of using cty.
+    Set cond to z truthy using czt and cr["text"].
+    Set nind to ind plus 1.
+    Set bb to z block from using toks and cr["next"] and nind and state.
+    Set head to text together using pad and "while (true) {".
+    Set out to z add line using "" and head.
+    Set b_empty to bb["out"] is equal to "".
+    If negate using b_empty:
+      Set out to z add line using out and bb["out"].
+    Set i1 to text together using pad and "    if (!(".
+    Set i2 to text together using i1 and cond.
+    Set tail to text together using i2 and ")) break;".
+    Set out to z add line using out and tail.
+    Set a3 to text together using pad and "}".
+    Set out to z add line using out and a3.
+    return {"out": out, "next": end_pos}.
+  Set dead to halt using "unknown stmt".
+  return {"out": "", "next": end_pos}.
+
+To emit zig function text:
+  expect fn_sexpr as string.
+  Set toks to sexpr tokens using fn_sexpr.
+  Set ret_enc to item at using toks and 2.
+  Set ret_raw to z dec ty using ret_enc.
+  Set ret_z to z type of using ret_raw.
+  Set fname to item at using toks and 3.
+  Set p_tok to item at using toks and 6.
+  Set is_close to p_tok is equal to ")".
+  Set assigned to z collect assigned using toks.
+  Set state to {"assigned": assigned, "ret": ret_z, "params": {"~": 0}}.
+  Set params_text to "".
+  Set copies to "".
+  Set body_start to 8.
+  If is_close:
+    Set body_start to 7.
+  Otherwise:
+    Set entries to split text using p_tok and ";".
+    Set first_param to true.
+    Repeat for each ent in entries:
+      Set parts to split text using ent and "~".
+      Set np to length of using parts.
+      Set np1 to np minus 1.
+      Set pname to item at using parts and np1.
+      Set pty to item at using parts and 0.
+      Set more_parts to np is greater than 2.
+      If more_parts:
+        Repeat for each pidx in range numbers using 1 and np1:
+          Set is_last_part to pidx is equal to np1.
+          If negate using is_last_part:
+            Set ppart to item at using parts and pidx.
+            Set pt1 to text together using pty and "~".
+            Set pty to text together using pt1 and ppart.
+      Set ptyd to z dec ty using pty.
+      Set pzt to z type of using ptyd.
+      Set pm to map get using state and "params" and "".
+      Set pm2 to map put using pm and pname and pzt.
+      Set pm3 to map put using state and "params" and pm2.
+      Set copied to map has using assigned and pname.
+      Set pname_used to pname.
+      If copied:
+        Set pname_used to text together using "arg_" and pname.
+      Set pdecl to text together using pname_used and ": ".
+      Set pdecl to text together using pdecl and pzt.
+      If first_param:
+        Set params_text to pdecl.
+        Set first_param to false.
+      Otherwise:
+        Set p1 to text together using params_text and ", ".
+        Set params_text to text together using p1 and pdecl.
+      If copied:
+        Set c1 to text together using "    var " and pname.
+        Set c2 to text together using c1 and ": ".
+        Set c3 to text together using c2 and pzt.
+        Set c4 to text together using c3 and " = arg_".
+        Set c5 to text together using c4 and pname.
+        Set cline to text together using c5 and ";".
+        Set copies to z add line using copies and cline.
+  Set out to "".
+  Set after_body to z stmt end from using toks and body_start and 0.
+  Set s_first_pos to after_body plus 2.
+  Set s_first to item at using toks and s_first_pos.
+  Set no_structs to s_first is equal to ")".
+  If negate using no_structs:
+    Set cur to s_first_pos.
+    Set done to false.
+    Repeat for each step in range numbers using 0 and 200:
+      If negate using done:
+        Set tk to item at using toks and cur.
+        If tk is equal to ")":
+          Set done to true.
+        Otherwise:
+          Set __z40 to cur plus 1.
+          Set sname to item at using toks and __z40.
+          Set h1 to text together using "const " and sname.
+          Set h2 to text together using h1 and " = extern struct {".
+          Set out to z add line using out and h2.
+          Set fcur to cur plus 2.
+          Set fdone to false.
+          Repeat for each step2 in range numbers using 0 and 200:
+            If negate using fdone:
+              Set ftk to item at using toks and fcur.
+              If ftk is equal to ")":
+                Set fdone to true.
+              Otherwise:
+                Set fpairs to split text using ftk and ":".
+                Set fldname to item at using fpairs and 0.
+                Set ftype_enc to item at using fpairs and 1.
+                Set ftype to z dec ty using ftype_enc.
+                Set fzt to z type of using ftype.
+                Set fl1 to text together using "    " and fldname.
+                Set fl2 to text together using fl1 and ": ".
+                Set fl3 to text together using fl2 and fzt.
+                Set fline to text together using fl3 and ",".
+                Set out to z add line using out and fline.
+                Set fcur to fcur plus 1.
+          Set out to z add line using out and "};".
+          Set out to z add line using out and "".
+          Set cur to fcur plus 1.
+  Set fn1 to text together using "fn " and fname.
+  Set fn2 to text together using fn1 and "(".
+  Set fn3 to text together using fn2 and params_text.
+  Set fn4 to text together using fn3 and ") ".
+  Set head to text together using fn4 and ret_z.
+  Set head to text together using head and " {".
+  Set out to z add line using out and head.
+  Set c_empty to copies is equal to "".
+  If negate using c_empty:
+    Set out to z add line using out and copies.
+  Set br to z block from using toks and body_start and 1 and state.
+  Set b_empty to br["out"] is equal to "".
+  If negate using b_empty:
+    Set out to z add line using out and br["out"].
+  Set out to z add line using out and "}".
+  Set nl to text together using out and "\n".
+  return nl.

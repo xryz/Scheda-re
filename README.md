@@ -405,3 +405,14 @@ python3 ct_port_harness.py ct_port/syntax.ct
   index/pointer assignment), struct definitions from the `(structs …)` segment, and the
   `#include <stdint.h>` + def + body + `}` layout. Verified: **29/29 identical** to Python
   `emit_c.emit`, 0 unported. 73 tests green.
+
+
+## `.ct` port: emit_zig complete — all four backends in ClearText (2026-12-17)
+
+- `ct_port/emit_zig.ct`: the Zig backend in ClearText — `z type of` (optional pointers `?*T`,
+  array type prefix, struct names, `iN`/`uN`/`fN`), assigned-name scan for `var` vs `const` and
+  parameter copies (`arg_x`), wrap/div/rem/shift type rules, cast matrix, `.?.*` deref, truthy
+  conversion, struct `extern struct` defs. Verified: **29/29 identical** to Python `emit_zig.emit`,
+  0 unported. 74 tests green.
+- The extension's four emitters (`ct`, `python`, `c`, `zig`) are now all written in `.ct` and
+  differentially verified against the Python implementation.

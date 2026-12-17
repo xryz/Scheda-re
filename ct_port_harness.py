@@ -705,6 +705,49 @@ def check_emit_c_func(ct_path: str, verbose: bool = False) -> tuple[int, int, in
     return matched, failed, unported
 
 
+def check_emit_zig_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
+    from cleartext_re import parse_function
+    from cleartext_re import emit as emit_entry
+    from cleartext_re.ir import UnsafeConstruct
+    ns = load_ct_module(ct_path)
+    fn_ct = ns["emit_zig_function_text"]
+    ex_dir = os.path.join(HERE, "examples")
+    files = sorted(f for f in os.listdir(ex_dir) if f.endswith(".c"))
+    matched = unported = failed = 0
+    for name in files:
+        with open(os.path.join(ex_dir, name)) as fh:
+            src = fh.read()
+        try:
+            f = parse_function(src)
+        except Exception:  # noqa: BLE001
+            continue
+        params = ";".join(f"{p.type_name} {p.name}" for p in f.parameters)
+        if params:
+            params = params.replace(" ", "~")
+        part = f"(params {params})" if params else "(params)"
+        fn_sexpr = (f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} "
+                    f"{_stmt_block_sx(f.body)} {_structs_sx(f)})")
+        try:
+            want = emit_entry(f, "zig")
+        except UnsafeConstruct:
+            want = "ERR"
+        try:
+            got = fn_ct(fn_sexpr)
+        except Exception:  # noqa: BLE001
+            got = "ERR"
+        if got == want:
+            matched += 1
+        elif got == "ERR" and want != "ERR":
+            unported += 1
+        else:
+            failed += 1
+            if verbose or failed <= 3:
+                print(f"  MISMATCH zig_fn {name}:")
+                print("   ct:", repr(got[:400]))
+                print("   py:", repr(want[:400]))
+    return matched, failed, unported
+
+
 def main() -> int:
     paths = sys.argv[1:] or [os.path.join(HERE, "ct_port", "syntax.ct")]
     total_fail = 0
