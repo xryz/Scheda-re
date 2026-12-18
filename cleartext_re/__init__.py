@@ -5,12 +5,13 @@ from __future__ import annotations
 from .ir import REFunction, Type, UnsafeConstruct, serialize_function
 from .from_c import parse_function, ParseError
 from .from_python import parse_python_function, ParseError as PyParseError
+from .from_ct import parse_ct_function
 
 # `Function` kept as the short name for the lifted function node (REFunction ⊂ IRFunction).
 Function = REFunction
 
 __all__ = [
-    "Function", "REFunction", "Type", "UnsafeConstruct", "parse_function", "ParseError", "parse_python_function", "PyParseError",
+    "Function", "REFunction", "Type", "UnsafeConstruct", "parse_function", "ParseError", "parse_python_function", "PyParseError", "parse_ct_function",
     "emit", "serialize_function",
 ]
 

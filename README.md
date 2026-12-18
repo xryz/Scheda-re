@@ -554,3 +554,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
   both match Python; `break` exits directly. Difference: `i` is defined as `start` even when
   the loop runs zero times (Python would raise UnboundLocalError).
 - `ast.Break`/`ast.Continue` lift to `REBreak`/`REContinue`.
+
+
+## ClearText -> IR -> C front-end (2026-12-18)
+
+- `cleartext_re/from_ct.py`: `parse_ct_function(src)` parses one core ClearText function with
+  the core parser and lifts it into the RE IR subset (integer -> int64 width choice, number ->
+  float64, boolean; local `Set`, `If/Otherwise`, `Repeat while`, `break./continue.`, `return`;
+  `+ - * /` with `/` as float64 division; comparisons). Existing `emit(..., "c")` then produces
+  C. Refused honestly: strings, lists/maps, `Repeat for each`, calls/library calls, Try/With,
+  Show, Call.
+- Verified: `sum_to` and `first_over` compile to C and match the core Python compiler on
+  inputs; tests in `tests/test_ct_to_c.py` (3 tests).
