@@ -545,7 +545,10 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## Python for-range support (2026-12-18)
 
-- `for i in range(stop)` / `range(start, stop)` / `range(start, stop, 1|-1)` now lift to
-  a counter `REAssign` + `REWhile`, with `break` supported and appended increment;
-  `continue` inside `for` is refused (the appended increment would be skipped).
-- `ast.Break`/`ast.Continue` now lift to `REBreak`/`REContinue`.
+- `for i in range(stop)` / `range(start, stop)` / `range(start, stop, 1|-1)` lift to an
+  explicit counter `__for_cur_<i>`: `Set i to start.`, `Set __for_cur_i to start.`, then
+  `Repeat while __for_cur_i < stop: Set i to __for_cur_i. Set __for_cur_i to __for_cur_i plus 1.
+  <body>`. Advance-before-body means `continue` and body reassignment of the loop variable
+  both match Python; `break` exits directly. Difference: `i` is defined as `start` even when
+  the loop runs zero times (Python would raise UnboundLocalError).
+- `ast.Break`/`ast.Continue` lift to `REBreak`/`REContinue`.

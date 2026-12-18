@@ -309,29 +309,34 @@ class _Lifter:
                 if step_value not in (1, -1):
                     raise ParseError("range step is only supported as 1 or -1")
                 start, stop, step = args[0], args[1], step_value
-            for node in ast.walk(s):
-                if isinstance(node, ast.Continue):
-                    raise ParseError("continue inside for is not in the subset")
             existed = name in self.env
             if existed and self.env[name] != "int32":
                 raise ParseError(f"for target {name!r} is not int32")
             self.env[name] = "int32"
+            cur_name = f"__for_cur_{name}"
+            while cur_name in self.env:
+                cur_name += "_"
+            self.env[cur_name] = "int32"
             itype = Type("int32", 32)
             init = REAssign(span=sp, node_id="", name=name, value=start, type=itype,
                             declared=not existed)
-            ref = REReference(span=sp, node_id="", resolved_type="int32", name=name)
+            init_cur = REAssign(span=sp, node_id="", name=cur_name, value=start, type=itype,
+                                declared=True)
+            cur_ref = lambda: REReference(span=sp, node_id="", resolved_type="int32",
+                                          name=cur_name)
             op = "<" if step > 0 else ">"
             cond = REBinary(span=sp, node_id="", resolved_type="bool", operator=op,
-                            left=REReference(span=sp, node_id="", resolved_type="int32",
-                                             name=name), right=stop)
-            inc = REAssign(span=sp, node_id="", name=name, type=itype, declared=False,
+                            left=cur_ref(), right=stop)
+            set_i = REAssign(span=sp, node_id="", name=name, type=itype, declared=False,
+                             value=cur_ref())
+            inc = REAssign(span=sp, node_id="", name=cur_name, type=itype, declared=False,
                            value=REBinary(span=sp, node_id="", resolved_type="int32",
                                           operator="+" if step > 0 else "-",
-                                          left=ref,
+                                          left=cur_ref(),
                                           right=IRInteger(span=sp, node_id="",
                                                           resolved_type="int32", value=1)))
-            body = self.block(s.body) + [inc]
-            return [init, REWhile(span=sp, node_id="", condition=cond, body=body)]
+            body = [set_i, inc] + self.block(s.body)
+            return [init, init_cur, REWhile(span=sp, node_id="", condition=cond, body=body)]
         raise ParseError(f"statement {type(s).__name__} is not in the subset")
 
     def lift(self) -> REFunction:

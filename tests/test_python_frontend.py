@@ -12,6 +12,10 @@ from cleartext_re.from_c import ParseError  # noqa: E402
 
 
 CASES = [
+    ("def skip_evens(n: int) -> int:\n    total: int = 0\n    for i in range(n):\n        if i < 2:\n            continue\n        total += i\n    return total\n",
+     "skip_evens", [(0,), (5,), (10,)]),
+    ("def override_target() -> int:\n    last: int = 0\n    for i in range(4):\n        i = i + 10\n        last = i\n    return last\n",
+     "override_target", [()]),
     ("def sum_to(n: int) -> int:\n    total: int = 0\n    for i in range(n):\n        total += i\n    return total\n",
      "sum_to", [(0,), (1,), (5,)]),
     ("def countdown(n: int) -> int:\n    total: int = 0\n    for i in range(n, 0, -1):\n        total += i\n    return total\n",
