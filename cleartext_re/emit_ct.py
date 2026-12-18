@@ -347,7 +347,15 @@ class _CtEmitter:
                         return True
                     return isinstance(n, IRInteger) and n.value == 0
                 if not (_is_zero(e.left) or _is_zero(e.right)):
-                    raise UnsafeConstruct("pointer address comparison has no ClearText form")
+                    if not self.cell_mode:
+                        raise UnsafeConstruct("pointer address comparison has no ClearText form")
+                    self._reverse = True
+                    a = self._simple(e.left)
+                    b = self._simple(e.right)
+                    tmp = self._hoist_text(f"same cell using {a} and {b}")
+                    if op == "==":
+                        return tmp
+                    return self._hoist_text(f"negate using {tmp}")
             if op in ("&&", "||"):
                 self._reverse = True
                 a = self._bool_simple(e.left)

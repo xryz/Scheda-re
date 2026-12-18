@@ -539,6 +539,8 @@ python3 ct_port_harness.py ct_port/syntax.ct
   and callee mutation is visible to the caller. New core reverse function `set cell`
   (`dict.__setitem__("v", v) or dict`). `void` returns emit `return 0.` (ClearText requires a
   return). Functions with pointers but no deref keep the null-only integer model.
+- Pointer identity: in cell mode `p == q` becomes `same cell using p and q` (new reverse library
+  function, Python `is`), `p != q` its negation; null-only mode still refuses.
 - Verified: pointer.c 60/60, pointeraddr.c 12/12 vs gcc oracle; pointerparam/pointerparam2 cell
   behaviour checked; ct_port parity kept (expr 36/36, stmt 82/82, tail 29/29, func 29/29).
 

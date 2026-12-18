@@ -317,7 +317,29 @@ To emit node from:
     Set lpos_g to pos plus 4.
     Set ptr_bad to ptr bin bad using toks and lpos_g and atom.
     If ptr_bad:
-      Set dead to halt using "pointer address comparison has no ClearText form".
+      Set cmode_bp to map get using state and "cell_mode" and 0.
+      Set bp_on to cmode_bp is greater than 0.
+      If negate using bp_on:
+        Set dead to halt using "pointer address comparison has no ClearText form".
+      Set marked_rev to map put using state and "rev" and 1.
+      Set left_bp to arg from using toks and lpos_g and state.
+      Set right_bp to arg from using toks and left_bp["next"] and state.
+      Set pre_bp0 to join lines using left_bp["pre"] and right_bp["pre"].
+      Set cb0 to "same cell using ".
+      Set cb1 to text together using cb0 and left_bp["text"].
+      Set cb2 to text together using cb1 and " and ".
+      Set cb3 to text together using cb2 and right_bp["text"].
+      Set hb0 to hoist text using cb3 and state.
+      Set pre_bp1 to join lines using pre_bp0 and hb0["pre"].
+      Set bp_text to hb0["text"].
+      If atom is equal to "!=":
+        Set neg0 to "negate using ".
+        Set neg1 to text together using neg0 and bp_text.
+        Set hb1 to hoist text using neg1 and state.
+        Set pre_bp1 to join lines using pre_bp1 and hb1["pre"].
+        Set bp_text to hb1["text"].
+      Set after_bp to right_bp["next"] plus 1.
+      return {"pre": pre_bp1, "text": bp_text, "next": after_bp, "level": 99}.
     Set rev_fn to "".
     If atom is equal to "!=":
       Set rev_fn to "differs".

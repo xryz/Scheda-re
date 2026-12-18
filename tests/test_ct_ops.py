@@ -159,6 +159,12 @@ class CtOps(unittest.TestCase):
                 "    return a;\n}\n")
         gen2 = load(emit(parse_function(src2), "ct"), "via_param_addr")
         self.assertEqual(gen2(7), 5)
+        same_src = ("int same(int a) {\n    int x = a;\n    int y = a;\n    int *p = &x;\n"
+                    "    int *q = &y;\n    *p = a + 1;\n    if (p == q) { return 0; }\n"
+                    "    if (p != q) { return x; }\n    return -1;\n}\n")
+        gen_same = load(emit(parse_function(same_src), "ct"), "same")
+        for a in (0, 3, 9):
+            self.assertEqual(gen_same(a), a + 1)
         src3 = "void bump(int *p) {\n    *p = *p + 1;\n}\n"
         gen3 = load(emit(parse_function(src3), "ct"), "bump")
         cell = {"v": 4}
