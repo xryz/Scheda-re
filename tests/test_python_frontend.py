@@ -12,6 +12,12 @@ from cleartext_re.from_c import ParseError  # noqa: E402
 
 
 CASES = [
+    ("def sum_to(n: int) -> int:\n    total: int = 0\n    for i in range(n):\n        total += i\n    return total\n",
+     "sum_to", [(0,), (1,), (5,)]),
+    ("def countdown(n: int) -> int:\n    total: int = 0\n    for i in range(n, 0, -1):\n        total += i\n    return total\n",
+     "countdown", [(0,), (4,)]),
+    ("def first_over(limit: int) -> int:\n    found: int = -1\n    for i in range(0, 100):\n        if i * i > limit:\n            found = i\n            break\n    return found\n",
+     "first_over", [(10,), (30,), (0,)]),
     ("def add(a: int, b: int) -> int:\n    return a + b\n", "add",
      [(2, 3), (-5, 7), (0, 0)]),
     ("def clamp(a: int) -> int:\n    if a < 0:\n        return 0\n    elif a > 100:\n        return 100\n    return a\n",
@@ -68,7 +74,7 @@ class PythonFrontend(unittest.TestCase):
         with self.assertRaises(ParseError):
             parse_python_function("def f(a):\n    return a\n")
         with self.assertRaises(ParseError):
-            parse_python_function("def f(a: int) -> int:\n    for i in range(3):\n        pass\n    return a\n")
+            parse_python_function("def f(a: int) -> int:\n    for i in [1, 2]:\n        pass\n    return a\n")
         with self.assertRaises(ParseError):
             parse_python_function("def f(a: int) -> int:\n    return a % 2\n")
 

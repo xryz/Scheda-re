@@ -541,3 +541,11 @@ python3 ct_port_harness.py ct_port/syntax.ct
   return). Functions with pointers but no deref keep the null-only integer model.
 - Verified: pointer.c 60/60, pointeraddr.c 12/12 vs gcc oracle; pointerparam/pointerparam2 cell
   behaviour checked; ct_port parity kept (expr 36/36, stmt 82/82, tail 29/29, func 29/29).
+
+
+## Python for-range support (2026-12-18)
+
+- `for i in range(stop)` / `range(start, stop)` / `range(start, stop, 1|-1)` now lift to
+  a counter `REAssign` + `REWhile`, with `break` supported and appended increment;
+  `continue` inside `for` is refused (the appended increment would be skipped).
+- `ast.Break`/`ast.Continue` now lift to `REBreak`/`REContinue`.
