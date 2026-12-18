@@ -130,27 +130,33 @@ To emit stmt from:
     Set wcheck_pos to wblock_pos plus 2.
     Set wbtok to item at using toks and wcheck_pos.
     Set w_empty to wbtok is equal to ")".
-    If w_empty:
-      Set dead to halt using "empty Repeat body has no ClearText form".
+    Set pad4 to text together using pad and "    ".
     Set w_pre_empty to wcond_pre is equal to "".
     If w_pre_empty:
       Set h1 to text together using pad and "Repeat while ".
       Set h2 to text together using h1 and wcond.
       Set h3 to text together using h2 and ":".
-      Set wb to emit stmt from using toks and wblock_pos and state and pad2.
+      Set wb_out to pad2.
+      Set wb_out to text together using wb_out and "continue.".
+      If negate using w_empty:
+        Set wb to emit stmt from using toks and wblock_pos and state and pad2.
+        Set wb_out to wb["out"].
       Set wout1 to text together using h3 and "\n".
-      Set wout to text together using wout1 and wb["out"].
+      Set wout to text together using wout1 and wb_out.
       Set wend to stmt end from using toks and pos and 0.
       return {"out": wout, "next": wend}.
-    Set pad4 to text together using pad and "    ".
     Set h1 to text together using pad and "Repeat while true:".
-    Set wb2 to emit stmt from using toks and wblock_pos and state and pad4.
+    Set wb2_out to pad4.
+    Set wb2_out to text together using wb2_out and "continue.".
+    If negate using w_empty:
+      Set wb2 to emit stmt from using toks and wblock_pos and state and pad4.
+      Set wb2_out to wb2["out"].
     Set h2 to join stmt lines using h1 and wcond_pre.
     Set h3 to text together using pad2 and "If ".
     Set h4 to text together using h3 and wcond.
     Set h5 to text together using h4 and ":".
     Set h6 to join stmt lines using h2 and h5.
-    Set h7 to join stmt lines using h6 and wb2["out"].
+    Set h7 to join stmt lines using h6 and wb2_out.
     Set h8 to text together using pad2 and "Otherwise:".
     Set h9 to join stmt lines using h7 and h8.
     Set h10 to text together using pad4 and "break.".

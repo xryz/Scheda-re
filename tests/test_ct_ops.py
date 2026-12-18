@@ -165,6 +165,9 @@ class CtOps(unittest.TestCase):
         gen_same = load(emit(parse_function(same_src), "ct"), "same")
         for a in (0, 3, 9):
             self.assertEqual(gen_same(a), a + 1)
+        wd_src = "int wait_down(int n) { while (n > 0) { } return n; }\n"
+        wd = load(emit(parse_function(wd_src), "ct"), "wait_down")
+        self.assertEqual((wd(0), wd(-3)), (0, -3))
         pick_src = ("int *pick(int *p, int *q, int which) {\n"
                     "    if (which != 0) { return p; }\n    return q;\n}\n")
         use_src = ("int use(int a, int b) {\n    int x = a;\n    int y = b;\n"

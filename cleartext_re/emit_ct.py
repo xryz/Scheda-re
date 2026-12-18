@@ -471,16 +471,20 @@ class _CtEmitter:
             return
         if isinstance(s, REWhile):
             cond, cond_pre = self._loop_cond(s.condition, indent)
-            if not s.body:
-                raise UnsafeConstruct("empty Repeat body has no ClearText form")
             if not cond_pre:
                 self.out.append(f"{pad}Repeat while {cond}:")
-                self.out.extend(self._body_lines(s.body, indent + 1))
+                if s.body:
+                    self.out.extend(self._body_lines(s.body, indent + 1))
+                else:
+                    self.out.append(f"{pad}  continue.")
             else:
                 self.out.append(f"{pad}Repeat while true:")
                 self.out.extend(cond_pre)
                 self.out.append(f"{pad}  If {cond}:")
-                self.out.extend(self._body_lines(s.body, indent + 2))
+                if s.body:
+                    self.out.extend(self._body_lines(s.body, indent + 2))
+                else:
+                    self.out.append(f"{pad}    continue.")
                 self.out.append(f"{pad}  Otherwise:")
                 self.out.append(f"{pad}    break.")
             return
