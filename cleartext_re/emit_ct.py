@@ -35,8 +35,9 @@ are flattened; every other integer condition is refused because ClearText requir
 from __future__ import annotations
 
 from .ir import (
-    REAddressOf, RECall, REAssign, REBinary, RECast, REFieldAssign, REIndex, REIndexAssign, RETernary,
-    REReference, RERaw, REFunction, REUnary, REZero,
+    REAddressOf, RECall, REAssign, REBinary, RECast, REBreak, REContinue, REDoWhile,
+    REFieldAssign, REIndex, REIndexAssign, RETernary,
+    REReference, RERaw, REFunction, REUnary, REWhile, REZero,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRPropertyAccess, IRReference, IRReturn,
     IRFunction,
     UnsafeConstruct,
@@ -366,6 +367,36 @@ class _CtEmitter:
         for s in body:
             self.emit_stmt(s, indent)
 
+    def _has_continue(self, stmts) -> bool:
+        for s in stmts:
+            if isinstance(s, REContinue):
+                return True
+            if isinstance(s, IRIf):
+                if self._has_continue(s.then_body) or self._has_continue(s.otherwise_body):
+                    return True
+            if isinstance(s, (REWhile, REDoWhile)):
+                if self._has_continue(s.body):
+                    return True
+        return False
+
+    def _loop_cond(self, cond, indent):
+        """Condition text plus any hoisted pre lines at indent+1 (evaluated per iteration)."""
+        saved_indent = self._indent
+        self._indent = indent + 1
+        self._pre = []
+        text = self._ensure_boolean_condition(cond)
+        pre = self._pre
+        self._pre = []
+        self._indent = saved_indent
+        return text, pre
+
+    def _body_lines(self, body, indent):
+        before = len(self.out)
+        self._emit_body(body, indent)
+        lines = self.out[before:]
+        del self.out[before:]
+        return lines
+
     def emit_stmt(self, s, indent: int) -> None:
         pad = "  " * indent
         self._indent = indent
@@ -392,6 +423,38 @@ class _CtEmitter:
             val = self.expr(s.expression, 0)
             self.out.extend(self._pre)
             self.out.append(f"{pad}return {val}.")
+            return
+        if isinstance(s, REWhile):
+            cond, cond_pre = self._loop_cond(s.condition, indent)
+            if not s.body:
+                raise UnsafeConstruct("empty Repeat body has no ClearText form")
+            if not cond_pre:
+                self.out.append(f"{pad}Repeat while {cond}:")
+                self.out.extend(self._body_lines(s.body, indent + 1))
+            else:
+                self.out.append(f"{pad}Repeat while true:")
+                self.out.extend(cond_pre)
+                self.out.append(f"{pad}  If {cond}:")
+                self.out.extend(self._body_lines(s.body, indent + 2))
+                self.out.append(f"{pad}  Otherwise:")
+                self.out.append(f"{pad}    break.")
+            return
+        if isinstance(s, REBreak):
+            self.out.append(f"{pad}break.")
+            return
+        if isinstance(s, REContinue):
+            self.out.append(f"{pad}continue.")
+            return
+        if isinstance(s, REDoWhile):
+            if self._has_continue(s.body):
+                raise UnsafeConstruct("do-while with continue has no ClearText form")
+            cond, cond_pre = self._loop_cond(s.condition, indent)
+            self.out.append(f"{pad}Repeat while true:")
+            self.out.extend(self._body_lines(s.body, indent + 1))
+            self.out.extend(cond_pre)
+            self.out.append(f"{pad}  If {cond}:")
+            self.out.append(f"{pad}    continue.")
+            self.out.append(f"{pad}  break.")
             return
         if isinstance(s, REAssign):
             val = self.expr(s.value, 0)

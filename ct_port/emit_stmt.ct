@@ -86,6 +86,99 @@ To emit stmt from:
     Set out to join stmt lines using pre and line.
     Set next to em["next"] plus 1.
     return {"out": out, "next": next}.
+  Set is_while to kind is equal to "while".
+  If is_while:
+    Set wcond_pos to pos plus 2.
+    Set pad2 to text together using pad and "  ".
+    Set wpre0 to map put using state and "indent" and pad2.
+    Set wcond_r to emit node from using toks and wcond_pos and state and 0.
+    Set wmarked to map put using state and "indent" and pad.
+    Set wcond to wcond_r["text"].
+    Set wcond_pre to wcond_r["pre"].
+    Set wblock_pos to wcond_r["next"].
+    Set wcheck_pos to wblock_pos plus 2.
+    Set wbtok to item at using toks and wcheck_pos.
+    Set w_empty to wbtok is equal to ")".
+    If w_empty:
+      Set dead to halt using "empty Repeat body has no ClearText form".
+    Set w_pre_empty to wcond_pre is equal to "".
+    If w_pre_empty:
+      Set h1 to text together using pad and "Repeat while ".
+      Set h2 to text together using h1 and wcond.
+      Set h3 to text together using h2 and ":".
+      Set wb to emit stmt from using toks and wblock_pos and state and pad2.
+      Set wout1 to text together using h3 and "\n".
+      Set wout to text together using wout1 and wb["out"].
+      Set wend to stmt end from using toks and pos and 0.
+      return {"out": wout, "next": wend}.
+    Set pad4 to text together using pad and "    ".
+    Set h1 to text together using pad and "Repeat while true:".
+    Set wb2 to emit stmt from using toks and wblock_pos and state and pad4.
+    Set h2 to join stmt lines using h1 and wcond_pre.
+    Set h3 to text together using pad2 and "If ".
+    Set h4 to text together using h3 and wcond.
+    Set h5 to text together using h4 and ":".
+    Set h6 to join stmt lines using h2 and h5.
+    Set h7 to join stmt lines using h6 and wb2["out"].
+    Set h8 to text together using pad2 and "Otherwise:".
+    Set h9 to join stmt lines using h7 and h8.
+    Set h10 to text together using pad4 and "break.".
+    Set wout2 to join stmt lines using h9 and h10.
+    Set wend2 to stmt end from using toks and pos and 0.
+    return {"out": wout2, "next": wend2}.
+  Set is_break to kind is equal to "break".
+  If is_break:
+    Set bline to text together using pad and "break.".
+    Set bend to stmt end from using toks and pos and 0.
+    return {"out": bline, "next": bend}.
+  Set is_cont to kind is equal to "continue".
+  If is_cont:
+    Set cline to text together using pad and "continue.".
+    Set cend to stmt end from using toks and pos and 0.
+    return {"out": cline, "next": cend}.
+  Set is_do to kind is equal to "do".
+  If is_do:
+    Set dcond_pos to pos plus 2.
+    Set dcond_r to emit node from using toks and dcond_pos and state and 0.
+    Set dblock_pos to dcond_r["next"].
+    Set dend0 to stmt end from using toks and pos and 0.
+    Set dc_cur to dblock_pos.
+    Set d_has_cont to false.
+    Set dc_stop to dend0.
+    Repeat for each di in range numbers using 0 and 1000:
+      Set in_range to dc_cur is less than dc_stop.
+      If in_range:
+        Set dtok to item at using toks and dc_cur.
+        If dtok is equal to "continue":
+          Set d_has_cont to true.
+        Set dc_cur to dc_cur plus 1.
+    If d_has_cont:
+      Set dead to halt using "do-while with continue has no ClearText form".
+    Set pad2 to text together using pad and "  ".
+    Set dpre0 to map put using state and "indent" and pad2.
+    Set dcond_r2 to emit node from using toks and dcond_pos and state and 0.
+    Set dmarked to map put using state and "indent" and pad.
+    Set dcond to dcond_r2["text"].
+    Set dcond_pre to dcond_r2["pre"].
+    Set dbody_out to "".
+    Set dcheck_pos to dblock_pos plus 2.
+    Set dbtok to item at using toks and dcheck_pos.
+    Set d_empty to dbtok is equal to ")".
+    If negate using d_empty:
+      Set db to emit stmt from using toks and dblock_pos and state and pad2.
+      Set dbody_out to db["out"].
+    Set d1 to text together using pad and "Repeat while true:".
+    Set d2 to join stmt lines using d1 and dbody_out.
+    Set d3 to join stmt lines using d2 and dcond_pre.
+    Set d4 to text together using pad2 and "If ".
+    Set d5 to text together using d4 and dcond.
+    Set d6 to text together using d5 and ":".
+    Set d7 to join stmt lines using d3 and d6.
+    Set d8 to text together using pad and "    continue.".
+    Set d9 to join stmt lines using d7 and d8.
+    Set d10 to text together using pad2 and "break.".
+    Set dout to join stmt lines using d9 and d10.
+    return {"out": dout, "next": dend0}.
   Set is_fassign to kind is equal to "fieldassign".
   If is_fassign:
     Set marked to map put using state and "rev" and 1.
@@ -190,14 +283,14 @@ To emit stmt from:
     Set e_inner to item at using toks and e2_pos.
     Set e_empty to e_inner is equal to ")".
     If e_empty:
-      Set next_e to else_pos plus 3.
+      Set next_e to else_pos plus 4.
       return {"out": acc2, "next": next_e}.
     Set eb to emit stmt from using toks and else_pos and state and pad2.
     Set eb_out to eb["out"].
     Set o_line to text together using pad and "Otherwise:".
     Set acc3 to join stmt lines using acc2 and o_line.
     Set acc4 to join stmt lines using acc3 and eb_out.
-    Set next_f to eb["next"].
+    Set next_f to eb["next"] plus 1.
     return {"out": acc4, "next": next_f}.
   Set dead to halt using "ClearText target cannot express statement".
   return {"out": "", "next": pos}.

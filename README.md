@@ -515,3 +515,16 @@ python3 ct_port_harness.py ct_port/syntax.ct
   writes remain refused. Pointer-typed parameters validate through `ct_type` as `integer`.
   Verified: nullptr.c 12/12 vs gcc oracle; new test covers null-check and address-compare refusal.
   83 tests green.
+
+
+## `.ct` emitter: loops (2026-12-17)
+
+- `REWhile` -> `Repeat while <cond>:`; when the condition needs hoisted pre lines (lowered
+  `!=`, `&&`, `!`, etc.) it becomes `Repeat while true:` with the pre + `If cond:` body wrapper
+  and an `Otherwise: break.` so the condition re-evaluates each iteration. `REBreak` ->
+  `break.`, `REContinue` -> `continue.`. `REDoWhile` -> `Repeat while true:` + body +
+  `If cond: continue.` / `break.`; a do-while whose body contains continue is refused
+  (continue must jump to the condition test). `.ct` port parity kept (including an If next-offset
+  fix in the port's statement block emitter). Oracle: break/continue/dowhile/forloop 12/12,
+  arrays 60/60; fact 9/12 — the 3 misses are C int32 overflow inputs (255!, 300!, 49!) where
+  ClearText's unbounded `integer` stays exact (known width limitation). 84 tests green.

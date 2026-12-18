@@ -72,12 +72,14 @@ class PythonFrontend(unittest.TestCase):
         with self.assertRaises(ParseError):
             parse_python_function("def f(a: int) -> int:\n    return a % 2\n")
 
-    def test_while_not_emitted_to_ct(self):
+    def test_while_emits_to_ct(self):
         fn = parse_python_function(
             "def down(a: int) -> int:\n    while a > 0:\n        a -= 1\n    return a\n")
-        from cleartext_re import UnsafeConstruct
-        with self.assertRaises(UnsafeConstruct):
-            emit(fn, "ct")
+        ct = emit(fn, "ct")
+        self.assertIn("Repeat while", ct)
+        gen = load_fn(compile_ct(ct), "down")
+        for a in (0, 3, 7):
+            self.assertEqual(gen(a), 0)
 
 
 if __name__ == "__main__":

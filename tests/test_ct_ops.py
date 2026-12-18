@@ -131,6 +131,23 @@ class CtOps(unittest.TestCase):
         with self.assertRaises(UnsafeConstruct):
             emit(parse_function(bad), "ct")
 
+    def test_loops_via_ct(self):
+        src = ("int skip(int n) {\n    int i = 0;\n    int total = 0;\n"
+               "    while (i < n) { i++; if (i == 2) { continue; } total += i; }\n"
+               "    return total;\n}\n")
+        gen = load(emit(parse_function(src), "ct"), "skip")
+        self.assertEqual(gen(5), 1 + 3 + 4 + 5)
+        src2 = ("int stop(int n) {\n    int i = 0;\n"
+                "    while (i < 100) { if (i >= n) { break; } i++; }\n"
+                "    return i;\n}\n")
+        gen2 = load(emit(parse_function(src2), "ct"), "stop")
+        self.assertEqual(gen2(7), 7)
+        src3 = ("int down(int n) {\n    int c = 0;\n"
+                "    do { c++; n--; } while (n > 0);\n    return c;\n}\n")
+        gen3 = load(emit(parse_function(src3), "ct"), "down")
+        self.assertEqual(gen3(4), 4)
+        self.assertEqual(gen3(0), 1)
+
     def test_python_boolops(self):
         from cleartext_re import parse_python_function
         src = ("def pick(a: int, b: int) -> int:\n"
