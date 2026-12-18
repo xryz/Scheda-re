@@ -348,7 +348,7 @@ def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
             if params:
                 params = params.replace(" ", "~")
             part = f"(params {params})" if params else "(params)"
-            return f"(fn {f.return_type} {f.source_name} {part} {_stmt_block_sx(f.body)} {_structs_sx(f)})"
+            return f"(fn {f.return_type.replace(' ', '~')} {f.source_name} {part} {_stmt_block_sx(f.body)} {_structs_sx(f)})"
 
         try:
             want = fn_sx(parse_function(src))

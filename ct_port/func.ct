@@ -34,7 +34,8 @@ To parse function text:
     Set params_enc to replace text using params and " " and "~".
     Set pre to text together using "(params " and params_enc.
     Set params_part to text together using pre and ")".
-  Set a to text together using "(fn " and ret.
+  Set ret_enc to replace text using ret and " " and "~".
+  Set a to text together using "(fn " and ret_enc.
   Set b to text together using a and " ".
   Set c to text together using b and name.
   Set d to text together using c and " ".
