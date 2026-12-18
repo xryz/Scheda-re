@@ -192,6 +192,10 @@ class CtOps(unittest.TestCase):
         ns_py = {}
         exec(compile(compile_ct(combo_py), "<zeropy>", "exec"), ns_py)
         self.assertEqual(ns_py["puse"](), 10)
+        empty_if_src = ("int f(int a) { int c = 0; if (a > 2) { } else { c = 1; } "
+                        "return c + a; }\n")
+        empty_if = load(emit(parse_function(empty_if_src), "ct"), "f")
+        self.assertEqual((empty_if(1), empty_if(5)), (2, 5))
         dw_src = ("int f(int n) { int c = 0; int i = 0; do { i++; "
                   "if (i == 2) { continue; } c += i; } while (i < 4); return c; }\n")
         dw = load(emit(parse_function(dw_src), "ct"), "f")

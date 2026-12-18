@@ -465,7 +465,7 @@ class _CtEmitter:
             if s.then_body:
                 self._emit_body(s.then_body, indent + 1)
             else:
-                raise UnsafeConstruct("empty If body has no ClearText form")
+                self.out.append(f"{pad}  Set __noop to 0.")
             if s.otherwise_body:
                 self.out.append(f"{pad}Otherwise:")
                 self._emit_body(s.otherwise_body, indent + 1)

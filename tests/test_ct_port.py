@@ -89,7 +89,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -189,7 +189,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -299,7 +299,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -399,7 +399,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -525,7 +525,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -625,7 +625,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -751,7 +751,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil
@@ -851,7 +851,7 @@ class CtPort(unittest.TestCase):
                 self.assertEqual(got, emit(f, target), target)
             with self.assertRaises(UnsafeConstruct):
                 emit(parse_function(
-                    "int f(int a) { if (a) { } return a; }"), "ct")
+                    "void f(int a) { return; }"), "ct")
 
     def test_ct_cli_end_to_end(self):
         import shutil

@@ -382,17 +382,19 @@ To emit stmt from:
     Set t2_pos to then_pos plus 2.
     Set t_inner to item at using toks and t2_pos.
     Set t_empty to t_inner is equal to ")".
-    If t_empty:
-      Set dead to halt using "empty If body has no ClearText form".
     Set pad2 to text together using pad and "  ".
-    Set tb to emit stmt from using toks and then_pos and state and pad2.
-    Set tb_out to tb["out"].
+    Set tb_out to pad2.
+    Set tb_out to text together using tb_out and "Set __noop to 0.".
+    Set else_pos to then_pos plus 3.
+    If negate using t_empty:
+      Set tb to emit stmt from using toks and then_pos and state and pad2.
+      Set tb_out to tb["out"].
+      Set else_pos to tb["next"].
     Set h1 to text together using pad and "If ".
     Set h2 to text together using h1 and cond_text.
     Set if_line to text together using h2 and ":".
     Set acc1 to join stmt lines using pre and if_line.
     Set acc2 to join stmt lines using acc1 and tb_out.
-    Set else_pos to tb["next"].
     Set e2_pos to else_pos plus 2.
     Set e_inner to item at using toks and e2_pos.
     Set e_empty to e_inner is equal to ")".
