@@ -125,11 +125,20 @@ class CtOps(unittest.TestCase):
         gen = load(emit(parse_function(src), "ct"), "check_null")
         for a in (0, 5, -3):
             self.assertEqual(gen(a), 1)
-        from cleartext_re import UnsafeConstruct
-        bad = ("int same_addr(int a, int b) {\n    int x = a;\n    int y = b;\n"
-               "    int *p = &x;\n    int *q = &y;\n    return p == q ? 1 : 0;\n}\n")
-        with self.assertRaises(UnsafeConstruct):
-            emit(parse_function(bad), "ct")
+        same_src = ("int same_addr(int a, int b) {\n    int x = a;\n    int y = b;\n"
+                    "    int *p = &x;\n    int *q = &y;\n    if (p == q) { return 1; }\n"
+                    "    if (p == &x) { return 2; }\n    return 0;\n}\n")
+        same_gen = load(emit(parse_function(same_src), "ct"), "same_addr")
+        self.assertEqual(same_gen(1, 2), 2)
+        null_src = ("int null_cell(int a) {\n    int x = a;\n    int *p = &x;\n"
+                    "    *p = a + 1;\n    if (p == 0) { return 0; }\n"
+                    "    if (p != 0) { return x; }\n    return -1;\n}\n")
+        null_gen = load(emit(parse_function(null_src), "ct"), "null_cell")
+        self.assertEqual(null_gen(3), 4)
+        setnull_src = ("int set_null(int a) {\n    int *p = &a;\n    p = 0;\n"
+                       "    if (p == 0) { return 5; }\n    return 0;\n}\n")
+        setnull_gen = load(emit(parse_function(setnull_src), "ct"), "set_null")
+        self.assertEqual(setnull_gen(9), 5)
 
     def test_loops_via_ct(self):
         src = ("int skip(int n) {\n    int i = 0;\n    int total = 0;\n"

@@ -112,6 +112,7 @@ class _CtEmitter:
         for node in _walk_nodes(getattr(fn, "body", [])):
             if isinstance(node, REAddressOf) and isinstance(node.operand, REReference):
                 self.cells.add(node.operand.name)
+                self.cell_mode = True
             if isinstance(node, (REDeref, REPointerAssign)):
                 self.cell_mode = True
         if fn is not None and (
@@ -301,7 +302,10 @@ class _CtEmitter:
         if isinstance(e, REZero):
             rt = getattr(e, "resolved_type", "")
             if rt.endswith("*"):
-                return '{"v": 0}' if self.cell_mode else "0"
+                if self.cell_mode:
+                    self._reverse = True
+                    return "nil"
+                return "0"
             if "[" in rt:
                 base, rest = rt.split("[", 1)
                 try:
@@ -345,21 +349,25 @@ class _CtEmitter:
             op = e.operator
             lt = getattr(e.left, "resolved_type", "")
             rt2 = getattr(e.right, "resolved_type", "")
-            if op in ("==", "!=") and lt.endswith("*") and rt2.endswith("*"):
-                def _is_zero(n):
-                    if isinstance(n, REZero):
-                        return True
-                    return isinstance(n, IRInteger) and n.value == 0
-                if not (_is_zero(e.left) or _is_zero(e.right)):
-                    if not self.cell_mode:
-                        raise UnsafeConstruct("pointer address comparison has no ClearText form")
+            def _is_zero(n):
+                if isinstance(n, REZero):
+                    return True
+                return isinstance(n, IRInteger) and n.value == 0
+            pl = lt.endswith("*")
+            pr = rt2.endswith("*")
+            if op in ("==", "!=") and (
+                    (pl and (pr or _is_zero(e.right)))
+                    or (pr and _is_zero(e.left))):
+                if self.cell_mode:
                     self._reverse = True
-                    a = self._simple(e.left)
-                    b = self._simple(e.right)
+                    a = "nil" if _is_zero(e.left) else self._simple(e.left)
+                    b = "nil" if _is_zero(e.right) else self._simple(e.right)
                     tmp = self._hoist_text(f"same cell using {a} and {b}")
                     if op == "==":
                         return tmp
                     return self._hoist_text(f"negate using {tmp}")
+                if pl and pr and not (_is_zero(e.left) or _is_zero(e.right)):
+                    raise UnsafeConstruct("pointer address comparison has no ClearText form")
             if op in ("&&", "||"):
                 self._reverse = True
                 a = self._bool_simple(e.left)
@@ -532,6 +540,14 @@ class _CtEmitter:
                 self._pre = []
                 self.out.append(f"{pad}Set {s.name} to set cell using {s.name} and {val}.")
                 return
+            tn = getattr(getattr(s, "type", None), "name", "")
+            if (self.cell_mode and tn.endswith("*")
+                    and (isinstance(s.value, REZero)
+                         or (isinstance(s.value, IRInteger) and s.value.value == 0))):
+                self._reverse = True
+                self.out.extend(self._pre)
+                self.out.append(f"{pad}Set {s.name} to nil.")
+                return
             val = self.expr(s.value, 0)
             self.out.extend(self._pre)
             self.out.append(f"{pad}Set {s.name} to {val}.")
@@ -658,7 +674,8 @@ class _CtEmitter:
                 isinstance(s, IRIf) for s in self.fn.body):
             init = {"integer": "0", "number": "0.0", "boolean": "false", "string": '""'}
             if self.cell_mode and getattr(self.fn, "return_type", "").endswith("*"):
-                init_text = '{"v": 0}'
+                init_text = "nil"
+                self._reverse = True
             else:
                 init_text = init[ct_type(getattr(self.fn, "return_type", "int32"))]
             self.out.append(f"  Set result to {init_text}.")

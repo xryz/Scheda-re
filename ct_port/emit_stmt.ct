@@ -93,6 +93,27 @@ To emit stmt from:
     Set em to emit node from using toks and expr_pos and state and 0.
     Set text to em["text"].
     Set pre to em["pre"].
+    Set aty_pos to pos plus 3.
+    Set aty to item at using toks and aty_pos.
+    Set atyn to length of using aty.
+    Set atyn1 to atyn minus 1.
+    Set atylast to slice of using aty and atyn1 and atyn.
+    Set aty_ptr to atylast is equal to "*".
+    Set av_k_pos to expr_pos plus 2.
+    Set av_k to item at using toks and av_k_pos.
+    Set av_a_pos to expr_pos plus 3.
+    Set av_a to item at using toks and av_a_pos.
+    Set av_zero to av_k is equal to "zero".
+    If av_k is equal to "int":
+      If av_a is equal to "0":
+        Set av_zero to true.
+    Set cmode_a2 to map get using state and "cell_mode" and 0.
+    Set cm2_on to cmode_a2 is greater than 0.
+    If cm2_on:
+      If aty_ptr:
+        If av_zero:
+          Set text to "nil".
+          Set azrev to map put using state and "rev" and 1.
     Set a to text together using pad and "Set ".
     Set b to text together using a and name.
     Set c to text together using b and " to ".
@@ -663,6 +684,17 @@ To emit tail seq from:
   Set out2 to join stmt lines using em_out and r_out.
   return {"out": out2, "next": r_next, "falls": r_falls}.
 
+To has addr token:
+  expect toks as iterable[string].
+  Set n to length of using toks.
+  Set n1 to n minus 1.
+  Set found to false.
+  Repeat for each i in range numbers using 0 and n1:
+    Set tok to item at using toks and i.
+    If tok is equal to "addr":
+      Set found to true.
+  return found.
+
 To emit tail text:
   expect block_sexpr as string.
   expect pad as string.
@@ -673,6 +705,9 @@ To emit tail text:
   Set cc to collect cell mode using toks.
   Set cm_map to cc["cells"].
   Set cm_mode to cc["mode"].
+  Set haddr_t to has addr token using toks.
+  If haddr_t:
+    Set cm_mode to 1.
   Set state to {"n": 0, "indent": pad}.
   Set smarked to map put using state and "sfields" and sfmap.
   Set cm1 to map put using state and "cell_mode" and cm_mode.
@@ -758,6 +793,9 @@ To emit function text:
   Set cc to collect cell mode using toks.
   Set cm_map to cc["cells"].
   Set cm_mode to cc["mode"].
+  Set haddr_f to has addr token using toks.
+  If haddr_f:
+    Set cm_mode to 1.
   Set ret_enc to item at using toks and 2.
   Set name to item at using toks and 3.
   Set ret to decode type token using ret_enc.
@@ -887,7 +925,8 @@ To emit function text:
     If is_obj:
       Set init_text to "{}".
     If ret_is_ptr:
-      Set init_text to "{\"v\": 0}".
+      Set init_text to "nil".
+      Set ptrinit_rev to map put using state and "rev" and 1.
     Set ia to text together using "  Set result to " and init_text.
     Set init_line to text together using ia and ".".
     Set tail_r to emit tail seq from using toks and bstart and state and "  ".
