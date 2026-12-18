@@ -114,6 +114,10 @@ class _CtEmitter:
                 self.cells.add(node.operand.name)
             if isinstance(node, (REDeref, REPointerAssign)):
                 self.cell_mode = True
+        if fn is not None and (
+                any(p.type_name.endswith("*") for p in getattr(fn, "parameters", []))
+                or getattr(fn, "return_type", "").endswith("*")):
+            self.cell_mode = True
 
     # ---------------------------------------------------------------- expressions
     def _hoist(self, node) -> str:
@@ -634,7 +638,11 @@ class _CtEmitter:
         if self._has_return(self.fn.body) and any(
                 isinstance(s, IRIf) for s in self.fn.body):
             init = {"integer": "0", "number": "0.0", "boolean": "false", "string": '""'}
-            self.out.append(f"  Set result to {init[ct_type(getattr(self.fn, 'return_type', 'int32'))]}.")
+            if self.cell_mode and getattr(self.fn, "return_type", "").endswith("*"):
+                init_text = '{"v": 0}'
+            else:
+                init_text = init[ct_type(getattr(self.fn, "return_type", "int32"))]
+            self.out.append(f"  Set result to {init_text}.")
             if self._emit_tail(self.fn.body, 1):
                 raise UnsafeConstruct("function can fall off the end without returning")
             self.out.append("  return result.")

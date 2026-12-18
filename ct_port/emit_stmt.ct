@@ -717,6 +717,12 @@ To emit function text:
   Set name to item at using toks and 3.
   Set ret to decode type token using ret_enc.
   Set ret_ct to ct type using ret.
+  Set rlen to length of using ret.
+  Set rl1 to rlen minus 1.
+  Set ret_last to slice of using ret and rl1 and rlen.
+  Set ret_is_ptr to ret_last is equal to "*".
+  If ret_is_ptr:
+    Set cm_mode to 1.
   Set ret_bad to ret_ct is equal to "unsupported".
   If ret_bad:
     Set dead to halt using "ClearText target cannot carry return type".
@@ -754,6 +760,8 @@ To emit function text:
       Set pty_n1 to pty_n minus 1.
       Set pty_last to slice of using pty and pty_n1 and pty_n.
       Set pty_ptr to pty_last is equal to "*".
+      If pty_ptr:
+        Set cm_mode to 1.
       Set cm_on_p to cm_mode is greater than 0.
       If cm_on_p:
         If pty_ptr:
@@ -833,6 +841,8 @@ To emit function text:
     Set is_obj to ret_ct is equal to "object".
     If is_obj:
       Set init_text to "{}".
+    If ret_is_ptr:
+      Set init_text to "{\"v\": 0}".
     Set ia to text together using "  Set result to " and init_text.
     Set init_line to text together using ia and ".".
     Set tail_r to emit tail seq from using toks and bstart and state and "  ".

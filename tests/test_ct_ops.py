@@ -165,6 +165,20 @@ class CtOps(unittest.TestCase):
         gen_same = load(emit(parse_function(same_src), "ct"), "same")
         for a in (0, 3, 9):
             self.assertEqual(gen_same(a), a + 1)
+        pick_src = ("int *pick(int *p, int *q, int which) {\n"
+                    "    if (which != 0) { return p; }\n    return q;\n}\n")
+        use_src = ("int use(int a, int b) {\n    int x = a;\n    int y = b;\n"
+                   "    int *p = &x;\n    int *q = &y;\n"
+                   "    int *r = pick(p, q, 0);\n    *r = 7;\n    return x + y;\n}\n")
+        def _body(t):
+            return "\n".join(l for l in t.splitlines()
+                             if not l.startswith("using ")).strip()
+        combo = ("using core.\nusing reverse.\n\n"
+                 + _body(emit(parse_function(pick_src), "ct")) + "\n\n"
+                 + _body(emit(parse_function(use_src), "ct")) + "\n")
+        ns2 = {}
+        exec(compile(compile_ct(combo), "<combo>", "exec"), ns2)
+        self.assertEqual([ns2["use"](a, 5) for a in (0, 3)], [7, 10])
         src3 = "void bump(int *p) {\n    *p = *p + 1;\n}\n"
         gen3 = load(emit(parse_function(src3), "ct"), "bump")
         cell = {"v": 4}
