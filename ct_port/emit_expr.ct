@@ -459,7 +459,9 @@ To emit node from:
     Set close_tok to item at using toks and args_start.
     Set empty_args to close_tok is equal to ")".
     If empty_args:
-      Set dead to halt using "zero-argument call has no ClearText phrase".
+      Set cname0 to ct name using atom.
+      Set after_empty to args_start plus 1.
+      return {"pre": "", "text": cname0, "next": after_empty, "level": 99}.
     Set ar to emit call args from using toks and args_start and state and "".
     Set args_text to ar["args"].
     Set after_call to ar["next"].

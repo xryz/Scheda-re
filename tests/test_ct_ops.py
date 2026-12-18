@@ -165,6 +165,24 @@ class CtOps(unittest.TestCase):
         gen_same = load(emit(parse_function(same_src), "ct"), "same")
         for a in (0, 3, 9):
             self.assertEqual(gen_same(a), a + 1)
+        def _body(t):
+            return "\n".join(l for l in t.splitlines()
+                             if not l.startswith("using ")).strip()
+        ans_ct = emit(parse_function("int answer() { return 42; }\n"), "ct")
+        use_ct = emit(parse_function("int use() { return answer() + 1; }\n"), "ct")
+        combo0 = ("using core.\n\n" + _body(ans_ct) + "\n\n" + _body(use_ct) + "\n")
+        ns0 = {}
+        exec(compile(compile_ct(combo0), "<zero>", "exec"), ns0)
+        self.assertEqual((ns0["answer"](), ns0["use"]()), (42, 43))
+        from cleartext_re import parse_python_function
+        pa = parse_python_function("def panswer() -> int:\n    return 5\n")
+        pu = parse_python_function("def puse() -> int:\n    return panswer() * 2\n",
+                                   known_functions={"panswer": "int32"})
+        combo_py = ("using core.\n\n" + _body(emit(pa, "ct")) + "\n\n"
+                    + _body(emit(pu, "ct")) + "\n")
+        ns_py = {}
+        exec(compile(compile_ct(combo_py), "<zeropy>", "exec"), ns_py)
+        self.assertEqual(ns_py["puse"](), 10)
         dw_src = ("int f(int n) { int c = 0; int i = 0; do { i++; "
                   "if (i == 2) { continue; } c += i; } while (i < 4); return c; }\n")
         dw = load(emit(parse_function(dw_src), "ct"), "f")

@@ -338,7 +338,7 @@ class _CtEmitter:
             raise UnsafeConstruct(f"no ClearText zero for {rt!r}")
         if isinstance(e, RECall):
             if not e.args:
-                raise UnsafeConstruct("zero-argument call has no ClearText phrase form")
+                return ct_name(e.name)
             args = " and ".join(self.expr(a, 0) for a in e.args)
             return f"{ct_name(e.name)} using {args}"
         if isinstance(e, (IRBinary, REBinary)):
