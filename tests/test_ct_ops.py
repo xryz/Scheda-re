@@ -148,6 +148,28 @@ class CtOps(unittest.TestCase):
         self.assertEqual(gen3(4), 4)
         self.assertEqual(gen3(0), 1)
 
+    def test_pointers_as_cells_via_ct(self):
+        src = ("int ptr_swap_sum(int a, int b) {\n    int x = a;\n    int y = b;\n"
+               "    int *p;\n    int *q;\n    p = &x;\n    q = &y;\n"
+               "    *p = *p + *q;\n    *q = 5;\n    return x + y;\n}\n")
+        gen = load(emit(parse_function(src), "ct"), "ptr_swap_sum")
+        for a, b in ((2, 3), (10, -4)):
+            self.assertEqual(gen(a, b), (a + b) + 5)
+        src2 = ("int via_param_addr(int a) {\n    int *p = &a;\n    *p = 5;\n"
+                "    return a;\n}\n")
+        gen2 = load(emit(parse_function(src2), "ct"), "via_param_addr")
+        self.assertEqual(gen2(7), 5)
+        src3 = "void bump(int *p) {\n    *p = *p + 1;\n}\n"
+        gen3 = load(emit(parse_function(src3), "ct"), "bump")
+        cell = {"v": 4}
+        gen3(cell)
+        self.assertEqual(cell, {"v": 5})
+        src4 = ("int add_to(int *p, int v) {\n    *p = *p + v;\n    return *p;\n}\n")
+        gen4 = load(emit(parse_function(src4), "ct"), "add_to")
+        cell4 = {"v": 10}
+        self.assertEqual(gen4(cell4, 7), 17)
+        self.assertEqual(cell4, {"v": 17})
+
     def test_python_boolops(self):
         from cleartext_re import parse_python_function
         src = ("def pick(a: int, b: int) -> int:\n"

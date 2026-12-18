@@ -59,6 +59,37 @@ To emit stmt from:
     Set name_pos to pos plus 4.
     Set name to item at using toks and name_pos.
     Set expr_pos to pos plus 5.
+    Set cmode to map get using state and "cell_mode" and 0.
+    Set cm_on to cmode is greater than 0.
+    Set is_cell_name to false.
+    If cm_on:
+      Set has_cells to map has using state and "cells".
+      If has_cells:
+        Set cmap to map get using state and "cells" and "".
+        Set is_cell_name to map has using cmap and name.
+    If is_cell_name:
+      Set revmark to map put using state and "rev" and 1.
+      Set mode_pos to pos plus 2.
+      Set mode_tok to item at using toks and mode_pos.
+      Set is_decl to mode_tok is equal to "declared".
+      Set pre_out to "".
+      If is_decl:
+        Set in1 to text together using pad and "Set ".
+        Set in2 to text together using in1 and name.
+        Set in3 to text together using in2 and " to {\"v\": 0}.".
+        Set pre_out to in3.
+      Set vr to arg from using toks and expr_pos and state.
+      Set pre1 to join stmt lines using pre_out and vr["pre"].
+      Set s1 to text together using pad and "Set ".
+      Set s2 to text together using s1 and name.
+      Set s3 to text together using s2 and " to set cell using ".
+      Set s4 to text together using s3 and name.
+      Set s5 to text together using s4 and " and ".
+      Set s6 to text together using s5 and vr["text"].
+      Set scell to text together using s6 and ".".
+      Set out_c to join stmt lines using pre1 and scell.
+      Set next_c to vr["next"] plus 1.
+      return {"out": out_c, "next": next_c}.
     Set em to emit node from using toks and expr_pos and state and 0.
     Set text to em["text"].
     Set pre to em["pre"].
@@ -179,6 +210,23 @@ To emit stmt from:
     Set d10 to text together using pad2 and "break.".
     Set dout to join stmt lines using d9 and d10.
     return {"out": dout, "next": dend0}.
+  Set is_ptra to kind is equal to "ptrassign".
+  If is_ptra:
+    Set revmark2 to map put using state and "rev" and 1.
+    Set __v1 to pos plus 3.
+    Set pname to item at using toks and __v1.
+    Set pvpos to pos plus 4.
+    Set pvr to arg from using toks and pvpos and state.
+    Set p1 to text together using pad and "Set ".
+    Set p2 to text together using p1 and pname.
+    Set p3 to text together using p2 and " to set cell using ".
+    Set p4 to text together using p3 and pname.
+    Set p5 to text together using p4 and " and ".
+    Set p6 to text together using p5 and pvr["text"].
+    Set pline to text together using p6 and ".".
+    Set pout to join stmt lines using pvr["pre"] and pline.
+    Set pend to stmt end from using toks and pos and 0.
+    return {"out": pout, "next": pend}.
   Set is_fassign to kind is equal to "fieldassign".
   If is_fassign:
     Set marked to map put using state and "rev" and 1.
@@ -577,8 +625,13 @@ To emit tail text:
   Set toks to sexpr tokens using block_sexpr.
   Set stoks to sexpr tokens using structs_sexpr.
   Set sfmap to build sfields using stoks.
+  Set cc to collect cell mode using toks.
+  Set cm_map to cc["cells"].
+  Set cm_mode to cc["mode"].
   Set state to {"n": 0, "indent": pad}.
   Set smarked to map put using state and "sfields" and sfmap.
+  Set cm1 to map put using state and "cell_mode" and cm_mode.
+  Set cm2 to map put using state and "cells" and cm_map.
   Set r to emit tail seq from using toks and 2 and state and pad.
   return r["out"].
 
@@ -657,6 +710,9 @@ To build sfields:
 To emit function text:
   expect fn_sexpr as string.
   Set toks to sexpr tokens using fn_sexpr.
+  Set cc to collect cell mode using toks.
+  Set cm_map to cc["cells"].
+  Set cm_mode to cc["mode"].
   Set ret_enc to item at using toks and 2.
   Set name to item at using toks and 3.
   Set ret to decode type token using ret_enc.
@@ -694,6 +750,14 @@ To emit function text:
             Set pty_enc to text together using pty_enc and ppart.
       Set pty to decode type token using pty_enc.
       Set pct to ct type using pty.
+      Set pty_n to length of using pty.
+      Set pty_n1 to pty_n minus 1.
+      Set pty_last to slice of using pty and pty_n1 and pty_n.
+      Set pty_ptr to pty_last is equal to "*".
+      Set cm_on_p to cm_mode is greater than 0.
+      If cm_on_p:
+        If pty_ptr:
+          Set pct to "object".
       Set pbad to pct is equal to "unsupported".
       If pbad:
         Set dead to halt using "ClearText target cannot carry parameter type".
@@ -721,6 +785,24 @@ To emit function text:
         Set we to text together using wd and wb.
         Set wline to text together using we and ".".
         Set wraps_out to join stmt lines using wraps_out and wline.
+  Set cellwraps to "".
+  If negate using no_params:
+    Set cpairs to split text using params_tok and ";".
+    Repeat for each cpair in cpairs:
+      Set cbits to split text using cpair and "~".
+      Set cnp to length of using cbits.
+      Set cnp1 to cnp minus 1.
+      Set cname to item at using cbits and cnp1.
+      Set cm_on_cw to cm_mode is greater than 0.
+      Set has_cw to false.
+      If cm_on_cw:
+        Set has_cw to map has using cm_map and cname.
+      If has_cw:
+        Set cw1 to text together using "  Set " and cname.
+        Set cw2 to text together using cw1 and " to {\"v\": ".
+        Set cw3 to text together using cw2 and cname.
+        Set cw4 to text together using cw3 and "}.".
+        Set cellwraps to join stmt lines using cellwraps and cw4.
   Set block_pos to close_pos plus 1.
   Set has_ret to has return block using toks and block_pos.
   Set has_ret_b to conjunction using has_ret and true.
@@ -732,6 +814,8 @@ To emit function text:
   Set sfmap to build sfields using toks.
   Set state to {"n": 0, "indent": "  "}.
   Set smarked to map put using state and "sfields" and sfmap.
+  Set cm1 to map put using state and "cell_mode" and cm_mode.
+  Set cm2 to map put using state and "cells" and cm_map.
   Set w_empty to wraps_out is equal to "".
   If negate using w_empty:
     Set wmarked to map put using state and "rev" and 1.
@@ -758,7 +842,8 @@ To emit function text:
     If falls_b:
       Set dead to halt using "function can fall off the end without returning".
     Set out1 to join stmt lines using out and expects_out.
-    Set out1w to join stmt lines using out1 and wraps_out.
+    Set out1c to join stmt lines using out1 and cellwraps.
+    Set out1w to join stmt lines using out1c and wraps_out.
     Set out2 to join stmt lines using out1w and init_line.
     Set out3 to join stmt lines using out2 and tail_out.
     Set ret_line to "  return result.".
@@ -768,8 +853,12 @@ To emit function text:
   Set stmts_r to emit stmts seq from using toks and bstart and state and "  ".
   Set stmts_out to stmts_r["out"].
   Set out1 to join stmt lines using out and expects_out.
-  Set out1w to join stmt lines using out1 and wraps_out.
+  Set out1c to join stmt lines using out1 and cellwraps.
+  Set out1w to join stmt lines using out1c and wraps_out.
   Set out2 to join stmt lines using out1w and stmts_out.
+  Set is_void to ret is equal to "void".
+  If is_void:
+    Set out2 to join stmt lines using out2 and "  return 0.".
   Set nlt to text together using out2 and "\n".
   return add reverse header using nlt and state.
 
@@ -777,6 +866,11 @@ To emit stmt text:
   expect stmt_sexpr as string.
   expect pad as string.
   Set toks to sexpr tokens using stmt_sexpr.
+  Set cc to collect cell mode using toks.
+  Set cm_map to cc["cells"].
+  Set cm_mode to cc["mode"].
   Set state to {"n": 0, "indent": pad}.
+  Set cm1 to map put using state and "cell_mode" and cm_mode.
+  Set cm2 to map put using state and "cells" and cm_map.
   Set r to emit stmt from using toks and 0 and state and pad.
   return r["out"].

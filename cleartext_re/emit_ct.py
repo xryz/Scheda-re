@@ -34,9 +34,11 @@ are flattened; every other integer condition is refused because ClearText requir
 """
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
+
 from .ir import (
-    REAddressOf, RECall, REAssign, REBinary, RECast, REBreak, REContinue, REDoWhile,
-    REFieldAssign, REIndex, REIndexAssign, RETernary,
+    REAddressOf, RECall, REAssign, REBinary, RECast, REBreak, REContinue, REDeref, REDoWhile,
+    REFieldAssign, REIndex, REIndexAssign, REPointerAssign, RETernary,
     REReference, RERaw, REFunction, REUnary, REWhile, REZero,
     IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRPropertyAccess, IRReference, IRReturn,
     IRFunction,
@@ -85,6 +87,18 @@ def ct_type(resolved: str) -> str:
     raise UnsafeConstruct(f"ClearText target cannot carry type {resolved!r}")
 
 
+def _walk_nodes(node):
+    if is_dataclass(node) and not isinstance(node, type):
+        yield node
+        for f in fields(node):
+            if f.name in ("span", "node_id"):
+                continue
+            yield from _walk_nodes(getattr(node, f.name))
+    elif isinstance(node, (list, tuple)):
+        for item in node:
+            yield from _walk_nodes(item)
+
+
 class _CtEmitter:
     def __init__(self, fn: IRFunction):
         self.fn = fn
@@ -93,6 +107,13 @@ class _CtEmitter:
         self._indent = 0
         self._tmp = 0
         self._reverse = False
+        self.cells: set[str] = set()
+        self.cell_mode = False
+        for node in _walk_nodes(getattr(fn, "body", [])):
+            if isinstance(node, REAddressOf) and isinstance(node.operand, REReference):
+                self.cells.add(node.operand.name)
+            if isinstance(node, (REDeref, REPointerAssign)):
+                self.cell_mode = True
 
     # ---------------------------------------------------------------- expressions
     def _hoist(self, node) -> str:
@@ -186,12 +207,24 @@ class _CtEmitter:
             return repr(e.value)
         if isinstance(e, IRBoolean):
             return "true" if e.value else "false"
-        if isinstance(e, (REReference, IRReference)):
+        if isinstance(e, REReference):
+            if self.cell_mode and e.name in self.cells:
+                return f'{e.name}["v"]'
+            return e.name
+        if isinstance(e, IRReference):
             return e.name
         if isinstance(e, RERaw):
             raise UnsafeConstruct(e.why)
         if isinstance(e, REAddressOf):
+            if (self.cell_mode and isinstance(e.operand, REReference)
+                    and e.operand.name in self.cells):
+                return e.operand.name
+            if self.cell_mode:
+                raise UnsafeConstruct("address-of a non-cell has no ClearText form")
             return "1"
+        if isinstance(e, REDeref):
+            p = self._simple(e.pointer)
+            return f'{p}["v"]'
         if isinstance(e, RETernary):
             return self._ternary(e)
         if isinstance(e, REUnary):
@@ -264,7 +297,7 @@ class _CtEmitter:
         if isinstance(e, REZero):
             rt = getattr(e, "resolved_type", "")
             if rt.endswith("*"):
-                return "0"
+                return '{"v": 0}' if self.cell_mode else "0"
             if "[" in rt:
                 base, rest = rt.split("[", 1)
                 try:
@@ -457,9 +490,29 @@ class _CtEmitter:
             self.out.append(f"{pad}  break.")
             return
         if isinstance(s, REAssign):
+            if self.cell_mode and s.name in self.cells:
+                self._reverse = True
+                if s.declared:
+                    self.out.extend(self._pre)
+                    self._pre = []
+                    self.out.append(f'{pad}Set {s.name} to {{"v": 0}}.')
+                val = self._simple(s.value)
+                self.out.extend(self._pre)
+                self._pre = []
+                self.out.append(f"{pad}Set {s.name} to set cell using {s.name} and {val}.")
+                return
             val = self.expr(s.value, 0)
             self.out.extend(self._pre)
             self.out.append(f"{pad}Set {s.name} to {val}.")
+            return
+        if isinstance(s, REPointerAssign):
+            if not isinstance(s.pointer, REReference):
+                raise UnsafeConstruct("pointer write through a non-name pointer")
+            self._reverse = True
+            val = self._simple(s.value)
+            self.out.extend(self._pre)
+            self._pre = []
+            self.out.append(f"{pad}Set {s.pointer.name} to set cell using {s.pointer.name} and {val}.")
             return
         if isinstance(s, REFieldAssign):
             self._reverse = True
@@ -550,11 +603,21 @@ class _CtEmitter:
     # --------------------------------------------------------------------- emit
     def emit(self) -> str:
         for p in self.fn.parameters:
-            ct_type(p.type_name)          # validate every parameter type up front
-        ct_type(getattr(self.fn, "return_type", "int32"))
+            if not p.type_name.endswith("*"):
+                ct_type(p.type_name)      # validate every parameter type up front
+        rtype = getattr(self.fn, "return_type", "int32")
+        if rtype != "void":
+            ct_type(rtype)
         self.out = ["using core.", "", f"To {ct_name(self.fn.source_name)}:"]
         for p in self.fn.parameters:
-            self.out.append(f"  expect {p.name} as {ct_type(p.type_name)}.")
+            if self.cell_mode and p.type_name.endswith("*"):
+                pct = "object"
+            else:
+                pct = ct_type(p.type_name)
+            self.out.append(f"  expect {p.name} as {pct}.")
+        for p in self.fn.parameters:
+            if self.cell_mode and p.name in self.cells:
+                self.out.append(f'  Set {p.name} to {{"v": {p.name}}}.')
         for p in self.fn.parameters:
             if p.type_name.startswith("uint"):
                 bits = p.type_name[4:]
@@ -570,6 +633,8 @@ class _CtEmitter:
         else:
             for s in self.fn.body:
                 self.emit_stmt(s, 1)
+            if rtype == "void":
+                self.out.append("  return 0.")
         if self._reverse:
             self.out.insert(1, "using reverse.")
         return "\n".join(self.out) + "\n"

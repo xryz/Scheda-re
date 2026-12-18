@@ -6,6 +6,7 @@ Export emit expr text.
 Export emit node from.
 Export emit operand from.
 Export arg from.
+Export collect cell mode.
 Export sexpr tokens.
 
 To join token to:
@@ -60,6 +61,24 @@ To emit call args from:
     Set sp to text together using acc and " and ".
     Set new_acc to text together using sp and arg_text.
   return emit call args from using toks and next and state and new_acc.
+
+To collect cell mode:
+  expect toks as iterable[string].
+  Set m to {"~": 0}.
+  Set md to 0.
+  Set n to length of using toks.
+  Set n1 to n minus 1.
+  Repeat for each i in range numbers using 0 and n1:
+    Set t to item at using toks and i.
+    If t is equal to "addr":
+      Set j to i plus 4.
+      Set nm to item at using toks and j.
+      Set m to map put using m and nm and 1.
+    If t is equal to "deref":
+      Set md to 1.
+    If t is equal to "ptrassign":
+      Set md to 1.
+  return {"cells": m, "mode": md}.
 
 To hoist text:
   expect inner as string.
@@ -281,6 +300,17 @@ To emit node from:
     Set leaf to true.
   If leaf:
     Set lnxt to pos plus 5.
+    If is_ref:
+      Set cmode to map get using state and "cell_mode" and 0.
+      Set mode_pos to cmode is greater than 0.
+      If mode_pos:
+        Set hc to map has using state and "cells".
+        If hc:
+          Set cmap to map get using state and "cells" and "".
+          Set is_cell to map has using cmap and atom.
+          If is_cell:
+            Set ctext to text together using atom and "[\"v\"]".
+            return {"pre": "", "text": ctext, "next": lnxt, "level": 99}.
     return {"pre": "", "text": atom, "next": lnxt, "level": 99}.
   Set is_bin to kind is equal to "bin".
   If is_bin:
@@ -448,6 +478,10 @@ To emit node from:
     Set zn1 to zn minus 1.
     Set zlast to slice of using zrt and zn1 and zn.
     If zlast is equal to "*":
+      Set cmodz to map get using state and "cell_mode" and 0.
+      Set mode_z to cmodz is greater than 0.
+      If mode_z:
+        return {"pre": "", "text": "{\"v\": 0}", "next": znext, "level": 99}.
       return {"pre": "", "text": "0", "next": znext, "level": 99}.
     Set zarr to text contains using zrt and "[".
     If zarr:
@@ -797,7 +831,27 @@ To emit node from:
   Set is_addr to kind is equal to "addr".
   If is_addr:
     Set a_next to pos plus 9.
+    Set cmode_a to map get using state and "cell_mode" and 0.
+    Set mode_a to cmode_a is greater than 0.
+    If mode_a:
+      Set __w1 to pos plus 6.
+      Set aname to item at using toks and __w1.
+      Set hc_a to map has using state and "cells".
+      Set is_cell_a to false.
+      If hc_a:
+        Set cmap_a to map get using state and "cells" and "".
+        Set is_cell_a to map has using cmap_a and aname.
+      If is_cell_a:
+        return {"pre": "", "text": aname, "next": a_next, "level": 99}.
+      Set dead to halt using "address-of a non-cell has no ClearText form".
     return {"pre": "", "text": "1", "next": a_next, "level": 99}.
+  Set is_deref to kind is equal to "deref".
+  If is_deref:
+    Set dpos to pos plus 3.
+    Set dr to arg from using toks and dpos and state.
+    Set dtext to text together using dr["text"] and "[\"v\"]".
+    Set dafter to dr["next"] plus 1.
+    return {"pre": dr["pre"], "text": dtext, "next": dafter, "level": 99}.
   Set is_tern to kind is equal to "ternary".
   If is_tern:
     Set cpos to pos plus 3.

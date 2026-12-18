@@ -56,7 +56,6 @@ class ClearTextEmitter(unittest.TestCase):
     def test_refusals(self):
         refusals = [
             "int t(int a) { if (a) { return 1; } return 0; }",  # integer condition
-            "int p(int a) { int *q = &a; return *q; }",         # pointer
         ]
         for src in refusals:
             with self.subTest(src=src):

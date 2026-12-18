@@ -528,3 +528,16 @@ python3 ct_port_harness.py ct_port/syntax.ct
   fix in the port's statement block emitter). Oracle: break/continue/dowhile/forloop 12/12,
   arrays 60/60; fact 9/12 — the 3 misses are C int32 overflow inputs (255!, 300!, 49!) where
   ClearText's unbounded `integer` stays exact (known width limitation). 84 tests green.
+
+
+## `.ct` emitter: references as cells (2026-12-17)
+
+- Functions that dereference (`REDeref`/`REPointerAssign`) use a cell model: address-taken
+  locals/parameters become ClearText records `{"v": value}` (`Set x to {"v": 0}.` then
+  `Set x to set cell using x and v.`); `&x` yields the cell itself; `*p` reads `p["v"]`;
+  `*p = v` is `Set p to set cell using p and v.`; pointer params are `expect p as object.`
+  and callee mutation is visible to the caller. New core reverse function `set cell`
+  (`dict.__setitem__("v", v) or dict`). `void` returns emit `return 0.` (ClearText requires a
+  return). Functions with pointers but no deref keep the null-only integer model.
+- Verified: pointer.c 60/60, pointeraddr.c 12/12 vs gcc oracle; pointerparam/pointerparam2 cell
+  behaviour checked; ct_port parity kept (expr 36/36, stmt 82/82, tail 29/29, func 29/29).

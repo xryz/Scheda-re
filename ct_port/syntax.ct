@@ -94,6 +94,8 @@ To ct type:
   Set nlast to slice of using name and nlen1 and nlen.
   If nlast is equal to "*":
     Set result to "integer".
+  If name is equal to "void":
+    Set result to "void".
   Set h7 to slice of using name and 0 and 7.
   If h7 is equal to "struct ":
     Set result to "object".
