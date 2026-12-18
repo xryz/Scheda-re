@@ -795,10 +795,6 @@ To parse stmt from:
     Set in_for to fd is greater than 0.
     If in_for:
       Set dead to halt using "continue inside a for-lowered loop".
-    Set dd to map get using types and "__do" and 0.
-    Set in_do to dd is greater than 0.
-    If in_do:
-      Set dead to halt using "continue inside do/while".
     Set pos1c to pos plus 1.
     Set after_cont to take token using toks and pos1c and ";".
     return {"stmt": "(continue)", "next": after_cont}.

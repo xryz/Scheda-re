@@ -165,6 +165,14 @@ class CtOps(unittest.TestCase):
         gen_same = load(emit(parse_function(same_src), "ct"), "same")
         for a in (0, 3, 9):
             self.assertEqual(gen_same(a), a + 1)
+        dw_src = ("int f(int n) { int c = 0; int i = 0; do { i++; "
+                  "if (i == 2) { continue; } c += i; } while (i < 4); return c; }\n")
+        dw = load(emit(parse_function(dw_src), "ct"), "f")
+        self.assertEqual(dw(0), 8)
+        dw2_src = ("int g(int n) { int c = 0; do { c++; if (c == 2) { continue; } "
+                   "n = n - 1; } while (n != 0); return c; }\n")
+        dw2 = load(emit(parse_function(dw2_src), "ct"), "g")
+        self.assertEqual(dw2(3), 4)
         wd_src = "int wait_down(int n) { while (n > 0) { } return n; }\n"
         wd = load(emit(parse_function(wd_src), "ct"), "wait_down")
         self.assertEqual((wd(0), wd(-3)), (0, -3))

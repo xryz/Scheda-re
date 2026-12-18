@@ -175,9 +175,9 @@ To emit stmt from:
     return {"out": cline, "next": cend}.
   Set is_do to kind is equal to "do".
   If is_do:
+    Set pad2 to text together using pad and "  ".
     Set dcond_pos to pos plus 2.
-    Set dcond_r to emit node from using toks and dcond_pos and state and 0.
-    Set dblock_pos to dcond_r["next"].
+    Set dblock_pos to node end from using toks and dcond_pos and 0.
     Set dend0 to stmt end from using toks and pos and 0.
     Set dc_cur to dblock_pos.
     Set d_has_cont to false.
@@ -190,8 +190,47 @@ To emit stmt from:
           Set d_has_cont to true.
         Set dc_cur to dc_cur plus 1.
     If d_has_cont:
-      Set dead to halt using "do-while with continue has no ClearText form".
-    Set pad2 to text together using pad and "  ".
+      Set dcounter to map get using state and "n" and 0.
+      Set dnew to dcounter plus 1.
+      Set dmark_ctr to map put using state and "n" and dnew.
+      Set dnum to text of using dnew.
+      Set dn1 to text together using "__do_first_" and dnum.
+      Set dn2 to text together using "__do_cond_" and dnum.
+      Set dbpad4 to text together using pad and "    ".
+      Set dbpad6 to text together using pad and "      ".
+      Set dstate_c to map put using state and "indent" and dbpad4.
+      Set dc_r to emit node from using toks and dcond_pos and dstate_c and 0.
+      Set dc_text to dc_r["text"].
+      Set dc_pre to dc_r["pre"].
+      Set dl0 to text together using pad and "Set ".
+      Set dl1 to text together using dl0 and dn1.
+      Set dl2 to text together using dl1 and " to true.".
+      Set dl3 to text together using pad and "Repeat while true:".
+      Set dl4 to text together using pad2 and "If negate using ".
+      Set dl5 to text together using dl4 and dn1.
+      Set dl6 to text together using dl5 and ":".
+      Set dl7 to text together using dbpad4 and "Set ".
+      Set dl8 to text together using dl7 and dn2.
+      Set dl9 to text together using dl8 and " to ".
+      Set dl10 to text together using dl9 and dc_text.
+      Set dl11 to text together using dl10 and ".".
+      Set dl12 to text together using dbpad4 and "If negate using ".
+      Set dl13 to text together using dl12 and dn2.
+      Set dl14 to text together using dl13 and ":".
+      Set dl15 to text together using dbpad6 and "break.".
+      Set dl16 to text together using pad2 and "Set ".
+      Set dl17 to text together using dl16 and dn1.
+      Set dl18 to text together using dl17 and " to false.".
+      Set dl_all to join stmt lines using dl2 and dl3.
+      Set dl_all to join stmt lines using dl_all and dl6.
+      Set dl_all to join stmt lines using dl_all and dc_pre.
+      Set dl_all to join stmt lines using dl_all and dl11.
+      Set dl_all to join stmt lines using dl_all and dl14.
+      Set dl_all to join stmt lines using dl_all and dl15.
+      Set dl_all to join stmt lines using dl_all and dl18.
+      Set db_out to emit stmt from using toks and dblock_pos and state and pad2.
+      Set dl_all to join stmt lines using dl_all and db_out["out"].
+      return {"out": dl_all, "next": dend0}.
     Set dpre0 to map put using state and "indent" and pad2.
     Set dcond_r2 to emit node from using toks and dcond_pos and state and 0.
     Set dmarked to map put using state and "indent" and pad.

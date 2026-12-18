@@ -49,12 +49,13 @@ class Frontend(unittest.TestCase):
         src = open(os.path.join(EX, "continue.c")).read()
         self.assertEqual(run_py(src, "skip_three", 6), 12)
 
-    def test_continue_refused_in_lowered_for_and_dowhile(self):
+    def test_continue_refused_in_lowered_for_and_allowed_in_dowhile(self):
         from cleartext_re.from_c import ParseError
         with self.assertRaises(ParseError):
             parse_function("int f(int n) { for (int i = 0; i < n; i++) { if (i == 1) { continue; } } return n; }")
-        with self.assertRaises(ParseError):
-            parse_function("int f(int n) { do { if (n == 1) { continue; } n--; } while (n > 0); return n; }")
+        src = ("int f(int n) { int c = 0; int i = 0; do { i++; "
+               "if (i == 2) { continue; } c += i; } while (i < 4); return c; }")
+        self.assertEqual(run_py(src, "f", 0), 8)
 
     def test_switch_and_break(self):
         sw = open(os.path.join(EX, "switch.c")).read()

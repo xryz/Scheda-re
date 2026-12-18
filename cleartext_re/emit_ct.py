@@ -496,7 +496,22 @@ class _CtEmitter:
             return
         if isinstance(s, REDoWhile):
             if self._has_continue(s.body):
-                raise UnsafeConstruct("do-while with continue has no ClearText form")
+                self._reverse = True
+                self._tmp += 1
+                did = self._tmp
+                first = f"__do_first_{did}"
+                dcond = f"__do_cond_{did}"
+                cond, cond_pre = self._loop_cond(s.condition, indent + 1)
+                self.out.append(f"{pad}Set {first} to true.")
+                self.out.append(f"{pad}Repeat while true:")
+                self.out.append(f"{pad}  If negate using {first}:")
+                self.out.extend(cond_pre)
+                self.out.append(f"{pad}    Set {dcond} to {cond}.")
+                self.out.append(f"{pad}    If negate using {dcond}:")
+                self.out.append(f"{pad}      break.")
+                self.out.append(f"{pad}  Set {first} to false.")
+                self.out.extend(self._body_lines(s.body, indent + 1))
+                return
             cond, cond_pre = self._loop_cond(s.condition, indent)
             self.out.append(f"{pad}Repeat while true:")
             self.out.extend(self._body_lines(s.body, indent + 1))

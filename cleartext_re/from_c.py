@@ -487,8 +487,6 @@ def statement(p: P):
         if p.for_depth:
             raise ParseError("`continue` inside a for-lowered loop is not lifted "
                              "(the step would be skipped)")
-        if p.dowhile_depth:
-            raise ParseError("`continue` inside do/while is not lifted")
         return REContinue(span=sp, node_id="")
     if tok == "do":
         p.take()
