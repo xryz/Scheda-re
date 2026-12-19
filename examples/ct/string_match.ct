@@ -1,0 +1,8 @@
+using core.
+
+# String equality lifted to strcmp in C.
+To greet:
+  expect name as string.
+  If name is equal to "bob":
+    return "yes".
+  return "no".

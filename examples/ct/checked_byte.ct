@@ -1,0 +1,8 @@
+using core.
+using io.
+
+# Checked byte: 0..255 with runtime range checking; lifted to C uint8_t.
+To add byte:
+  expect value as byte.
+  Set value to value plus 10.
+  return value.

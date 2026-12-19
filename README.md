@@ -572,3 +572,11 @@ python3 ct_port_harness.py ct_port/syntax.ct
   Show of floats. Core syntax has no map mutation (`Set` assigns names only).
 - Verified: `sum_to` and `first_over` compile to C and match the core Python compiler on
   inputs; tests in `tests/test_ct_to_c.py` (3 tests).
+
+
+## `.ct`-to-C example programs
+
+`examples/ct/` holds ClearText functions exercised through `from_ct.parse_ct_function` and the C emitter:
+`checked_byte.ct` (byte range checks -> `uint8_t`), `record_return.ct` (map literal -> C struct), and
+`string_match.ct` (string equality -> `strcmp`). `tests/test_ct_examples.py` lifts each example and
+compiles its C output with `gcc -c`.

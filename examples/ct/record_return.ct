@@ -1,0 +1,7 @@
+using core.
+
+# Map literal returned as a C struct record.
+To make pair:
+  expect a as integer.
+  Set p to {"x": a, "y": 8}.
+  return p.
