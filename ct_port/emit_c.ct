@@ -489,6 +489,7 @@ To emit c function text:
         Set p1 to text together using params and ", ".
         Set params to text together using p1 and pdecl.
   Set out to "#include <stdint.h>".
+  Set out to c add line using out and "#include <string.h>".
   Set out to c add line using out and "".
   Set after_body to c stmt end from using toks and body_start and 0.
   Set s_first_pos to after_body plus 2.

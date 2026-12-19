@@ -14,14 +14,15 @@ from .ir import (
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
-    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRReference, IRReturn, IRFunction,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRMap, IRReference, IRReturn, IRString, IRFunction,
 )
 
 _CTYPE = {
     "int8": "int8_t", "int16": "int16_t", "int32": "int32_t", "int64": "int64_t",
     "uint8": "uint8_t", "uint16": "uint16_t", "uint32": "uint32_t", "uint64": "uint64_t",
     "float32": "float", "float64": "double",
-    "bool": "_Bool", "void": "void",
+    "bool": "_Bool", "boolean": "_Bool", "void": "void",
+    "string": "const char *",
 }
 
 
@@ -49,6 +50,15 @@ class _Emitter:
             return "1" if e.value else "0"
         if isinstance(e, IRList):
             return "{" + ", ".join(self.expr(item) for item in e.items) + "}"
+        if isinstance(e, IRString):
+            import json as _json
+            return _json.dumps(e.value, ensure_ascii=False)
+        if isinstance(e, IRMap):
+            ctype_name = ctype(e.resolved_type)
+            fields = ", ".join(
+                f".{key} = {self.expr(value)}" for key, value in e.entries
+            )
+            return f"(({ctype_name}){{ {fields} }})"
         if isinstance(e, (REReference, IRReference)):
             return e.name
         if isinstance(e, RERaw):
@@ -73,6 +83,13 @@ class _Emitter:
         if isinstance(e, REDeref):
             return f"(*( {self.expr(e.pointer)} ))"
         if isinstance(e, (IRBinary, REBinary)):
+            lt = getattr(e.left, "resolved_type", "")
+            rt = getattr(e.right, "resolved_type", "")
+            if lt == "string" or rt == "string":
+                if e.operator == "==":
+                    return f"(strcmp({self.expr(e.left)}, {self.expr(e.right)}) == 0)"
+                raise UnsafeConstruct(
+                    f"operator {e.operator!r} is not supported on strings in the C emitter")
             return f"({self.expr(e.left)} {e.operator} {self.expr(e.right)})"
         raise UnsafeConstruct(f"unknown expr {type(e).__name__}")
 
@@ -141,7 +158,7 @@ class _Emitter:
         params = ", ".join(f"{ctype(p.type_name)} {p.name}" for p in self.fn.parameters)
         head = f"{ctype(self.return_type)} {self.fn.symbol_name}({params}) {{"
         body = self.block(self.fn.body, 1)
-        return "\n".join(["#include <stdint.h>", ""] + self.struct_defs() + [head] + body + ["}", ""])
+        return "\n".join(["#include <stdint.h>", "#include <string.h>", ""] + self.struct_defs() + [head] + body + ["}", ""])
 
 
 def emit(fn: IRFunction) -> str:

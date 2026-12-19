@@ -21,8 +21,8 @@ from __future__ import annotations
 from ._core import CORE_SRC  # noqa: F401  (bootstraps cleartext.* onto sys.path)
 from .from_c import ParseError
 from .ir import (
-    IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRReturn,
-    IRList, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
+    IRBoolean, IRFloat, IRIf, IRInteger, IRMap, IRParameter, IRPropertyAccess, IRReturn,
+    IRList, IRString, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
     REFunction, REIndex, REWhile, Type, assign_node_ids,
 )
 
@@ -33,7 +33,7 @@ from cleartext.parser import parse_source  # noqa: E402
 
 def _map_type(type_name: str) -> str:
     mapping = {"integer": "int64", "number": "float64", "float": "float64",
-               "boolean": "bool", "bool": "bool"}
+               "boolean": "bool", "bool": "bool", "string": "string"}
     if type_name in mapping:
         return mapping[type_name]
     raise ParseError(f"ClearText type {type_name!r} is not in the .ct -> IR subset")
@@ -54,6 +54,8 @@ class _CtLifter:
         self.call_return_type = call_return_type
         self.saw_self_call = False
         self.tmp_counter = 0
+        self.structs: list[tuple[str, list[tuple[str, str]]]] = []
+        self.record_fields: dict[str, dict[str, str]] = {}
 
     def _tmp(self, base: str) -> str:
         while True:
@@ -70,6 +72,40 @@ class _CtLifter:
             return IRFloat(span=sp, node_id="", resolved_type="float64", value=node.value)
         if isinstance(node, ct_nodes.BooleanLiteral):
             return IRBoolean(span=sp, node_id="", resolved_type="boolean", value=node.value)
+        if isinstance(node, ct_nodes.StringLiteral):
+            return IRString(span=sp, node_id="", resolved_type="string", value=node.value)
+        if isinstance(node, ct_nodes.MapLiteral):
+            items = []
+            for key, value_node in node.entries:
+                if not key or not (key[0].isalpha() or key[0] == "_") or \
+                        not all(ch.isalnum() or ch == "_" for ch in key):
+                    raise ParseError(
+                        f"map key {key!r} is not a C identifier for the .ct -> IR subset")
+                value = self.expr(value_node)
+                if value.resolved_type not in ("int64", "float64", "bool", "string"):
+                    raise ParseError("nested maps/collections are not in the .ct -> IR subset")
+                items.append((key, value))
+            if not items:
+                raise ParseError("empty map literal is not in the .ct -> IR subset")
+            signature = [(key, v.resolved_type) for key, v in items]
+            sname = "CT_Record_" + "_".join(f"{k}_{t}" for k, t in signature)
+            if sname not in self.record_fields:
+                self.structs.append((sname, [(k, t) for k, t in signature]))
+                self.record_fields[sname] = dict(signature)
+            return IRMap(span=sp, node_id="", entries=items,
+                         resolved_type=f"struct {sname}")
+        if isinstance(node, ct_nodes.MapAccess):
+            collection = self.expr(node.collection)
+            rtype = collection.resolved_type
+            if not rtype.startswith("struct "):
+                raise ParseError("map field access requires a map literal/record")
+            sname = rtype[len("struct "):]
+            fields = self.record_fields.get(sname)
+            if fields is None or node.key not in fields:
+                raise ParseError(f"unknown map field {node.key!r}")
+            return IRPropertyAccess(span=sp, node_id="", collection=collection,
+                                    property_name=node.key,
+                                    resolved_type=fields[node.key])
         if isinstance(node, ct_nodes.Identifier):
             if node.name not in self.env:
                 raise ParseError(f"unknown name {node.name!r} in .ct -> IR lift")
@@ -85,6 +121,9 @@ class _CtLifter:
                 ty = _common_number(lt, rt)
                 return REBinary(span=sp, node_id="", resolved_type=ty, operator=op,
                                 left=left, right=right)
+            if op == "==" and lt == "string" and rt == "string":
+                return REBinary(span=sp, node_id="", resolved_type="boolean",
+                                operator="==", left=left, right=right)
             if op in ("==", ">", "<"):
                 _common_number(lt, rt)
                 return REBinary(span=sp, node_id="", resolved_type="boolean",
@@ -112,8 +151,6 @@ class _CtLifter:
                 return RECall(span=sp, node_id="", name=self.fn.python_name, args=args,
                               resolved_type=resolved)
             raise ParseError("function calls are not in the .ct -> IR subset (only self-recursion)")
-        if isinstance(node, ct_nodes.StringLiteral):
-            raise ParseError("string literals are not in the .ct -> IR subset")
         raise ParseError(f"{type(node).__name__} is not in the .ct -> IR subset")
 
     def block(self, body) -> list:
@@ -134,10 +171,10 @@ class _CtLifter:
                         f"cannot store {ty!r} into {node.name!r} of type {cur!r}")
                 ty = cur
             self.env[node.name] = ty
+            bits = 64 if ty in ("int64", "float64") else (
+                1 if ty == "bool" else 0)
             return [REAssign(span=sp, node_id="", name=node.name, value=value,
-                             type=Type(ty, 64 if ty == "int64" else
-                                       64 if ty == "float64" else 1),
-                             declared=declared)]
+                             type=Type(ty, bits), declared=declared)]
         if isinstance(node, ct_nodes.IfStatement):
             cond = self.expr(node.condition)
             if cond.resolved_type != "boolean":
@@ -260,7 +297,8 @@ class _CtLifter:
         rf = REFunction(
             span=self.fn.span, node_id="", source_name=self.fn.name,
             symbol_name=self.fn.python_name, function_id=f"ct:{self.fn.python_name}",
-            parameters=params, body=body, return_type=return_type, structs=(),
+            parameters=params, body=body, return_type=return_type,
+            structs=tuple(self.structs),
         )
         return assign_node_ids(rf)
 

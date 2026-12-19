@@ -130,9 +130,75 @@ class CtToC(unittest.TestCase):
         self.assertEqual(int(run_c(c_src2, "sum_list", 0)),
                          int_python_run(src2, "sum_list", 0))
 
+    def test_ct_strings_and_booleans(self):
+        src = ("using core.\n"
+               "To greet:\n"
+               "  expect name as string.\n"
+               "  Set msg to name.\n"
+               "  If msg is equal to \"bob\":\n"
+               "    return \"yes\".\n"
+               "  return \"no\".\n")
+        c_src = emit(parse_ct_function(src), "c")
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            driver = ('#include <stdio.h>\nint main(int c, char **v) { '
+                      'printf("%s\\n", greet(v[1])); return 0; }\n')
+            open(p, "w").write(c_src + driver)
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            for arg, want in (("bob", "yes"), ("ann", "no")):
+                out = subprocess.run([os.path.join(td, "t"), arg], capture_output=True,
+                                     text=True).stdout.strip()
+                self.assertEqual(out, want)
+        src_b = ("using core.\n"
+                 "To is big:\n"
+                 "  expect a as integer.\n"
+                 "  Set big to a is greater than 10.\n"
+                 "  return big.\n")
+        c_b = emit(parse_ct_function(src_b), "c")
+        self.assertIn("_Bool is_big(", c_b)
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            driver = ('#include <stdio.h>\n#include <stdlib.h>\nint main(int c, char **v) { '
+                      'printf("%d\\n", (int)is_big(atoll(v[1]))); return 0; }\n')
+            open(p, "w").write(c_b + driver)
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            for arg, want in ((5, "0"), (12, "1")):
+                out = subprocess.run([os.path.join(td, "t"), str(arg)], capture_output=True,
+                                     text=True).stdout.strip()
+                self.assertEqual(out, want)
+
+    def test_ct_map_literal_becomes_c_struct(self):
+        src = ("using core.\n"
+               "To make pair:\n"
+               "  expect a as integer.\n"
+               "  Set p to {\"x\": a, \"y\": 8}.\n"
+               "  return p.\n")
+        c_src = emit(parse_ct_function(src), "c")
+        import re
+        sname = re.search(r"struct (CT_Record_\w+)", c_src).group(1)
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            driver = (f"#include <stdio.h>\n#include <stdlib.h>\nint main(int c, char **v) {{ "
+                      f"struct {sname} r = make_pair(atoll(v[1])); "
+                      f"printf(\"%lld %lld\\n\", (long long)r.x, (long long)r.y); return 0; }}\n")
+            open(p, "w").write(c_src + driver)
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            out = subprocess.run([os.path.join(td, "t"), "4"], capture_output=True,
+                                 text=True).stdout.strip()
+            self.assertEqual(out, "4 8")
+        ns = {}
+        exec(compile(core_python(src), "<core>", "exec"), ns)
+        self.assertEqual(ns["make_pair"](4), {"x": 4, "y": 8})
+
     def test_ct_refuses_outside_subset(self):
         with self.assertRaises(ParseError):
-            parse_ct_function("using core.\nTo f:\n  expect a as string.\n  return a.\n")
+            parse_ct_function("using core.\nTo f:\n  Set p to {\"x\": 1}.\n  Set y to p[\"z\"].\n  return y.\n")
         with self.assertRaises(ParseError):
             parse_ct_function("using core.\nTo f:\n  Set x to halt using \"stop\".\n  return 0.\n")
         with self.assertRaises(ParseError):
