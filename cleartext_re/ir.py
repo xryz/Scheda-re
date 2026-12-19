@@ -42,6 +42,7 @@ from cleartext.ir import (  # noqa: E402  (path bootstrap happens in ._core)
     IRFunction,
     IRIf,
     IRInteger,
+    IRList,
     IRParameter,
     IRPropertyAccess,
     IRReference,

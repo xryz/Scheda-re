@@ -87,13 +87,56 @@ class CtToC(unittest.TestCase):
             self.assertEqual(int(run_c(c_src, "first_over", n)),
                              int_python_run(src, "first_over", n))
 
+    def test_ct_self_recursion_fact_matches_python(self):
+        src = (
+            "using core.\n"
+            "To fact:\n"
+            "  expect n as integer.\n"
+            "  If n is less than 2:\n"
+            "    return 1.\n"
+            "  Set prev to n minus 1.\n"
+            "  Set p to fact using prev.\n"
+            "  return n times p.\n"
+        )
+        c_src = emit(parse_ct_function(src), "c")
+        for n in (0, 1, 5, 10):
+            self.assertEqual(int(run_c(c_src, "fact", n)), int_python_run(src, "fact", n))
+
+    def test_ct_repeat_for_each_range_and_list(self):
+        src = (
+            "using core.\n"
+            "To sum range:\n"
+            "  expect n as integer.\n"
+            "  Set total to 0.\n"
+            "  Repeat for each i in range numbers using 1 and n:\n"
+            "    Set total to total plus i.\n"
+            "  return total.\n"
+        )
+        c_src = emit(parse_ct_function(src), "c")
+        for n in (0, 1, 5, 10):
+            self.assertEqual(int(run_c(c_src, "sum_range", n)),
+                             int_python_run(src, "sum_range", n))
+        src2 = (
+            "using core.\n"
+            "To sum list:\n"
+            "  expect n as integer.\n"
+            "  Set total to 0.\n"
+            "  Repeat for each x in [1, 2, 3, 4]:\n"
+            "    Set total to total plus x.\n"
+            "  return total.\n"
+        )
+        c_src2 = emit(parse_ct_function(src2), "c")
+        self.assertIn("int64_t __ct_array_", c_src2)
+        self.assertEqual(int(run_c(c_src2, "sum_list", 0)),
+                         int_python_run(src2, "sum_list", 0))
+
     def test_ct_refuses_outside_subset(self):
         with self.assertRaises(ParseError):
             parse_ct_function("using core.\nTo f:\n  expect a as string.\n  return a.\n")
         with self.assertRaises(ParseError):
-            parse_ct_function("using core.\nTo f:\n  Set x to range numbers using 1 and 3.\n  return 0.\n")
+            parse_ct_function("using core.\nTo f:\n  Set x to halt using \"stop\".\n  return 0.\n")
         with self.assertRaises(ParseError):
-            parse_ct_function("using core.\nTo f:\n  Repeat for each x in [1, 2]:\n    Set y to x.\n  return 0.\n")
+            parse_ct_function("using core.\nTo f:\n  Repeat for each x in \"abc\":\n    Set y to x.\n  return 0.\n")
 
 
 if __name__ == "__main__":

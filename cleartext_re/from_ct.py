@@ -22,8 +22,8 @@ from ._core import CORE_SRC  # noqa: F401  (bootstraps cleartext.* onto sys.path
 from .from_c import ParseError
 from .ir import (
     IRBoolean, IRFloat, IRIf, IRInteger, IRParameter, IRReturn,
-    REAssign, REBinary, REBreak, RECast, REContinue, REReference, REFunction, REWhile,
-    Type, assign_node_ids,
+    IRList, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
+    REFunction, REIndex, REWhile, Type, assign_node_ids,
 )
 
 from cleartext import ast_nodes as ct_nodes  # noqa: E402
@@ -48,9 +48,19 @@ def _common_number(a: str, b: str) -> str:
 
 
 class _CtLifter:
-    def __init__(self, fn: ct_nodes.FunctionDef):
+    def __init__(self, fn: ct_nodes.FunctionDef, call_return_type: str | None = None):
         self.fn = fn
         self.env: dict[str, str] = {}
+        self.call_return_type = call_return_type
+        self.saw_self_call = False
+        self.tmp_counter = 0
+
+    def _tmp(self, base: str) -> str:
+        while True:
+            self.tmp_counter += 1
+            name = f"__ct_{base}_{self.tmp_counter}"
+            if name not in self.env:
+                return name
 
     def expr(self, node):
         sp = node.span
@@ -90,7 +100,18 @@ class _CtLifter:
                                 operator="/", left=left, right=right)
             raise ParseError(f"operator {op!r} is not in the .ct -> IR subset")
         if isinstance(node, ct_nodes.FunctionCall):
-            raise ParseError("function calls are not in the .ct -> IR subset")
+            if node.name == self.fn.name and len(node.arguments) == len(self.fn.expects):
+                args = [self.expr(arg) for arg in node.arguments]
+                for arg, expect in zip(args, self.fn.expects):
+                    expected = _map_type(expect.type_name)
+                    if arg.resolved_type != ("boolean" if expected == "bool" else expected):
+                        raise ParseError("recursive call argument type does not match parameter")
+                self.saw_self_call = True
+                ret = self.call_return_type or "int64"
+                resolved = "boolean" if ret == "bool" else ret
+                return RECall(span=sp, node_id="", name=self.fn.python_name, args=args,
+                              resolved_type=resolved)
+            raise ParseError("function calls are not in the .ct -> IR subset (only self-recursion)")
         if isinstance(node, ct_nodes.StringLiteral):
             raise ParseError("string literals are not in the .ct -> IR subset")
         raise ParseError(f"{type(node).__name__} is not in the .ct -> IR subset")
@@ -137,7 +158,90 @@ class _CtLifter:
         if isinstance(node, ct_nodes.ReturnStatement):
             value = self.expr(node.expression)
             return [IRReturn(span=sp, node_id="", expression=value)]
+        if isinstance(node, ct_nodes.RepeatStatement):
+            return self._repeat_each(node)
         raise ParseError(f"{type(node).__name__} is not in the .ct -> IR subset")
+
+    def _repeat_each(self, node) -> list:
+        sp = node.span
+        item = node.item_name
+        coll = node.collection
+        itype = Type("int64", 64)
+        # loop item is readable in the body
+        item_was_declared = item in self.env
+        self.env[item] = "int64"
+        body = self.block(node.body)
+
+        def decl(name, value, ty="int64"):
+            self.env[name] = ty
+            return REAssign(span=sp, node_id="", name=name, value=value,
+                             type=Type(ty, 64 if ty == "int64" else
+                                       64 if ty == "float64" else 1),
+                             declared=True)
+
+        def ref(name, ty="int64"):
+            return REReference(span=sp, node_id="", resolved_type=ty, name=name)
+
+        def lit(value):
+            return IRInteger(span=sp, node_id="", resolved_type="int64", value=value)
+
+        def setref(name, value, ty="int64"):
+            return REAssign(span=sp, node_id="", name=name, value=value,
+                            type=Type(ty, 64 if ty == "int64" else
+                                      64 if ty == "float64" else 1),
+                            declared=False)
+
+        if isinstance(coll, ct_nodes.FunctionCall) and coll.name == "range numbers" \
+                and len(coll.arguments) == 2:
+            start = self.expr(coll.arguments[0])
+            end = self.expr(coll.arguments[1])
+            if start.resolved_type != "int64" or end.resolved_type != "int64":
+                raise ParseError("range numbers bounds must be integer")
+            sname = self._tmp("start")
+            ename = self._tmp("end")
+            iname = self._tmp("index")
+            init = [decl(sname, start), decl(ename, end), decl(iname, ref(sname))]
+            cond = REBinary(span=sp, node_id="", resolved_type="boolean", operator="<=",
+                            left=ref(iname), right=ref(ename))
+            head = [
+                setref(item, ref(iname)),
+                setref(iname, REBinary(span=sp, node_id="", resolved_type="int64",
+                                       operator="+", left=ref(iname), right=lit(1))),
+            ]
+            declared_item = [] if item_was_declared else [decl(item, lit(0))]
+            return declared_item + init + [REWhile(span=sp, node_id="", condition=cond,
+                                                     body=head + body)]
+        if isinstance(coll, ct_nodes.ListLiteral):
+            if not coll.items:
+                raise ParseError("empty list literal in Repeat for each")
+            items = [self.expr(x) for x in coll.items]
+            ty = items[0].resolved_type
+            for x in items[1:]:
+                ty = _common_number(ty, x.resolved_type)
+            if ty not in ("int64", "float64"):
+                raise ParseError("list literal elements must be numeric")
+            arr = self._tmp("array")
+            iname = self._tmp("index")
+            n = len(items)
+            init = [
+                decl(arr, IRList(span=sp, node_id="", resolved_type=f"{ty}[{n}]",
+                                 items=items), ty=f"{ty}[{n}]"),
+                decl(iname, lit(0)),
+            ]
+            # array variable type is an array string; refs to its elements use ty
+            self.env[arr] = f"{ty}[{n}]"
+            cond = REBinary(span=sp, node_id="", resolved_type="boolean", operator="<",
+                            left=ref(iname), right=lit(n))
+            head = [
+                setref(item, REIndex(span=sp, node_id="", collection=ref(arr, f"{ty}[{n}]"),
+                                     index=ref(iname), resolved_type=ty), ty=ty),
+                setref(iname, REBinary(span=sp, node_id="", resolved_type="int64",
+                                       operator="+", left=ref(iname), right=lit(1))),
+            ]
+            declared_item = [] if item_was_declared else [decl(item, lit(0), ty=ty)]
+            return declared_item + init + [REWhile(span=sp, node_id="", condition=cond,
+                                                     body=head + body)]
+        raise ParseError("Repeat for each is only supported over range numbers or a list literal")
 
     def lift(self) -> REFunction:
         params = []
@@ -170,4 +274,10 @@ def parse_ct_function(src: str) -> REFunction:
     others = [s for s in program.statements if not isinstance(s, ct_nodes.FunctionDef)]
     if others or len(functions) != 1:
         raise ParseError("expected exactly one top-level ClearText function")
-    return _CtLifter(functions[0]).lift()
+    lifter = _CtLifter(functions[0])
+    rf = lifter.lift()
+    if (lifter.saw_self_call and lifter.call_return_type is None
+            and rf.return_type != "int64"):
+        lifter = _CtLifter(functions[0], call_return_type=rf.return_type)
+        rf = lifter.lift()
+    return rf

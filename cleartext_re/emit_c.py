@@ -14,7 +14,7 @@ from .ir import (
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
-    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRReference, IRReturn, IRFunction,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRReference, IRReturn, IRFunction,
 )
 
 _CTYPE = {
@@ -47,6 +47,8 @@ class _Emitter:
             return repr(e.value)
         if isinstance(e, IRBoolean):
             return "1" if e.value else "0"
+        if isinstance(e, IRList):
+            return "{" + ", ".join(self.expr(item) for item in e.items) + "}"
         if isinstance(e, (REReference, IRReference)):
             return e.name
         if isinstance(e, RERaw):
