@@ -1,0 +1,15 @@
+using core.
+using reverse.
+
+# reverse library boolean/bitwise/wrap/conversion helpers lifted to C.
+To reverse ops:
+  expect a as integer.
+  expect b as integer.
+  Set xored to bitwise xor using a and b.
+  Set masked to wrap unsigned using xored and 32.
+  Set lt to at most using a and b.
+  Set diff to differs using a and b.
+  Set bump to integer from boolean using diff.
+  If lt:
+    Set masked to masked plus bump.
+  return masked.

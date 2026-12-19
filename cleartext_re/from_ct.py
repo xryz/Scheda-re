@@ -23,7 +23,7 @@ from .from_c import ParseError
 from .ir import (
     IRBoolean, IRFloat, IRIf, IRInteger, IRMap, IRParameter, IRPropertyAccess, IRReturn,
     IRCallStatement, IRList, IRShow, IRString, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
-    REFunction, REIndex, REWhile, Type, assign_node_ids,
+    REFunction, REIndex, REUnary, REWhile, Type, assign_node_ids,
 )
 
 from cleartext import ast_nodes as ct_nodes  # noqa: E402
@@ -161,8 +161,81 @@ class _CtLifter:
                 resolved = "boolean" if ret == "bool" else ret
                 return RECall(span=sp, node_id="", name=self.fn.python_name, args=args,
                               resolved_type=resolved)
-            raise ParseError("function calls are not in the .ct -> IR subset (only self-recursion)")
+            reverse = self._reverse_call(node)
+            if reverse is not None:
+                return reverse
+            raise ParseError("function calls are not in the .ct -> IR subset (only self-recursion and reverse builtins)")
         raise ParseError(f"{type(node).__name__} is not in the .ct -> IR subset")
+
+    def _reverse_call(self, node):
+        sp = node.span
+        name = node.name
+        binary_ops = {
+            "remainder": "%", "integer divide": "/",
+            "bitwise and": "&", "bitwise or": "|", "bitwise xor": "^",
+            "shift left": "<<", "shift right": ">>",
+        }
+        compare_ops = {"differs": "!=", "at most": "<=", "at least": ">="}
+        bool_ops = {"conjunction": "&&", "disjunction": "||"}
+        if name in binary_ops or name in compare_ops or name in bool_ops:
+            if len(node.arguments) != 2:
+                raise ParseError(f"{name} expects two arguments")
+            left = self.expr(node.arguments[0])
+            right = self.expr(node.arguments[1])
+            if name in bool_ops:
+                ok = all(x.resolved_type in ("bool", "boolean") for x in (left, right))
+                result = "boolean"
+            else:
+                ok = all(x.resolved_type in ("int64", "float64", "byte") for x in (left, right))
+                result = "boolean" if name in compare_ops else "int64"
+            if not ok:
+                raise ParseError(f"{name} argument types are not in the .ct -> IR subset")
+            op = binary_ops.get(name) or compare_ops.get(name) or bool_ops[name]
+            return REBinary(span=sp, node_id="", resolved_type=result, operator=op,
+                            left=left, right=right)
+        if name == "negate":
+            if len(node.arguments) != 1:
+                raise ParseError("negate expects one argument")
+            operand = self.expr(node.arguments[0])
+            if operand.resolved_type not in ("bool", "boolean"):
+                raise ParseError("negate expects a boolean argument")
+            return REUnary(span=sp, node_id="", operator="!", operand=operand,
+                           resolved_type="boolean")
+        if name == "integer from boolean":
+            if len(node.arguments) != 1:
+                raise ParseError("integer from boolean expects one argument")
+            operand = self.expr(node.arguments[0])
+            if operand.resolved_type not in ("bool", "boolean"):
+                raise ParseError("integer from boolean expects a boolean argument")
+            return RECast(span=sp, node_id="", resolved_type="int64", operand=operand)
+        if name == "integer from number":
+            if len(node.arguments) != 1:
+                raise ParseError("integer from number expects one argument")
+            operand = self.expr(node.arguments[0])
+            if operand.resolved_type not in ("int64", "float64", "byte"):
+                raise ParseError("integer from number expects a number argument")
+            return RECast(span=sp, node_id="", resolved_type="int64", operand=operand)
+        if name == "number from integer":
+            if len(node.arguments) != 1:
+                raise ParseError("number from integer expects one argument")
+            operand = self.expr(node.arguments[0])
+            if operand.resolved_type not in ("int64", "byte"):
+                raise ParseError("number from integer expects an integer argument")
+            return RECast(span=sp, node_id="", resolved_type="float64", operand=operand)
+        if name == "wrap unsigned":
+            if len(node.arguments) != 2:
+                raise ParseError("wrap unsigned expects two arguments")
+            operand = self.expr(node.arguments[0])
+            bits_node = node.arguments[1]
+            if operand.resolved_type not in ("int64", "byte"):
+                raise ParseError("wrap unsigned expects an integer argument")
+            if not isinstance(bits_node, ct_nodes.IntegerLiteral) or not (1 <= bits_node.value <= 63):
+                raise ParseError("wrap unsigned width must be an integer literal 1..63")
+            mask = (1 << bits_node.value) - 1
+            return REBinary(span=sp, node_id="", resolved_type="int64", operator="&",
+                            left=operand,
+                            right=IRInteger(span=sp, node_id="", resolved_type="int64", value=mask))
+        return None
 
     def block(self, body) -> list:
         return [stmt for node in body for stmt in self.statement(node)]
@@ -194,7 +267,7 @@ class _CtLifter:
                              type=Type(ty, bits), declared=declared)]
         if isinstance(node, ct_nodes.IfStatement):
             cond = self.expr(node.condition)
-            if cond.resolved_type != "boolean":
+            if cond.resolved_type not in ("boolean", "bool"):
                 raise ParseError("If condition must be boolean")
             then_body = self.block(node.then_body)
             else_body = self.block(node.otherwise_body)
@@ -202,7 +275,7 @@ class _CtLifter:
                          otherwise_body=else_body)]
         if isinstance(node, ct_nodes.WhileStatement):
             cond = self.expr(node.condition)
-            if cond.resolved_type != "boolean":
+            if cond.resolved_type not in ("boolean", "bool"):
                 raise ParseError("Repeat while condition must be boolean")
             return [REWhile(span=sp, node_id="", condition=cond, body=self.block(node.body))]
         if isinstance(node, ct_nodes.BreakStatement):
