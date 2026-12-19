@@ -566,7 +566,8 @@ python3 ct_port_harness.py ct_port/syntax.ct
   (inclusive) or a numeric list literal, lowered to a C array/index loop; map literals with
   identifier keys become C structs/records (read-only fields, nested maps, local/return);
   `Show` of integer/string/boolean prints with printf (`on console`/`on terminal` allowed);
-  `Call` of the function itself emits a C call statement. Existing `emit(..., "c")` then
+  `Call` of the function itself emits a C call statement; `byte` maps to `uint8_t` with a
+  runtime 0..255 check (abort with message on overflow). Existing `emit(..., "c")` then
   produces C. Refused honestly: non-core library calls, Try/With, file Show destinations,
   Show of floats. Core syntax has no map mutation (`Set` assigns names only).
 - Verified: `sum_to` and `first_over` compile to C and match the core Python compiler on

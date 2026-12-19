@@ -23,6 +23,7 @@ _CTYPE = {
     "float32": "float", "float64": "double",
     "bool": "_Bool", "boolean": "_Bool", "void": "void",
     "string": "const char *",
+    "byte": "uint8_t",
 }
 
 
@@ -41,6 +42,8 @@ class _Emitter:
         self.fn = fn
         self.return_type = getattr(fn, "return_type", "int32")
         self.uses_show = False
+        self.uses_byte = self.return_type == "byte"
+        self.byte_vars: set[str] = set()
 
     def expr(self, e) -> str:
         if isinstance(e, IRInteger):
@@ -102,7 +105,12 @@ class _Emitter:
                 if s.expression is None:
                     out.append(f"{pad}return;")
                 else:
-                    out.append(f"{pad}return {self.expr(s.expression)};")
+                    value = self.expr(s.expression)
+                    if self.return_type == "byte":
+                        self.uses_byte = True
+                        value = (f"_ct_byte_checked((int64_t)({value}), \"return\", "
+                                 f"{s.span.line})")
+                    out.append(f"{pad}return {value};")
             elif isinstance(s, IRCallStatement):
                 out.append(f"{pad}{self.expr(s.expression)};")
             elif isinstance(s, IRShow):
@@ -110,7 +118,7 @@ class _Emitter:
                 if s.destination is not None:
                     raise UnsafeConstruct("Show to a destination is not supported in the C emitter")
                 t = getattr(s.expression, "resolved_type", "")
-                if t == "int64":
+                if t in ("int64", "byte"):
                     out.append(f'{pad}printf("%lld\\n", (long long)({self.expr(s.expression)}));')
                 elif t == "string":
                     out.append(f'{pad}printf("%s\\n", {self.expr(s.expression)});')
@@ -119,7 +127,18 @@ class _Emitter:
                 else:
                     raise UnsafeConstruct(f"Show of type {t!r} is not supported in the C emitter")
             elif isinstance(s, REAssign):
-                if s.declared and s.type is not None:
+                t = s.type.resolved_type if s.type is not None else ""
+                is_byte = t == "byte" or s.name in self.byte_vars
+                if is_byte:
+                    self.uses_byte = True
+                    self.byte_vars.add(s.name)
+                    value = (f"_ct_byte_checked((int64_t)({self.expr(s.value)}), "
+                             f"\"{s.name}\", {s.span.line})")
+                    if s.declared:
+                        out.append(f"{pad}uint8_t {s.name} = {value};")
+                    else:
+                        out.append(f"{pad}{s.name} = {value};")
+                elif s.declared and s.type is not None:
                     t = s.type.resolved_type
                     if "[" in t:
                         base, rest = t.split("[", 1)
@@ -171,13 +190,41 @@ class _Emitter:
         return out
 
     def emit(self) -> str:
-        params = ", ".join(f"{ctype(p.type_name)} {p.name}" for p in self.fn.parameters)
+        byte_params = [p for p in self.fn.parameters if p.type_name == "byte"]
+        if byte_params:
+            self.uses_byte = True
+        self.byte_vars = {p.name for p in byte_params}
+        params = ", ".join(
+            f"int64_t {p.name}__ct_raw" if p.type_name == "byte"
+            else f"{ctype(p.type_name)} {p.name}"
+            for p in self.fn.parameters
+        )
         head = f"{ctype(self.return_type)} {self.fn.symbol_name}({params}) {{"
+        prologue = [
+            f"    uint8_t {p.name} = _ct_byte_checked({p.name}__ct_raw, \"{p.name}\", "
+            f"{p.span.line});"
+            for p in byte_params
+        ]
         body = self.block(self.fn.body, 1)
         includes = ["#include <stdint.h>", "#include <string.h>"]
-        if self.uses_show:
+        if self.uses_show or self.uses_byte:
             includes.append("#include <stdio.h>")
-        return "\n".join(includes + [""] + self.struct_defs() + [head] + body + ["}", ""])
+        if self.uses_byte:
+            includes.append("#include <stdlib.h>")
+        helper = []
+        if self.uses_byte:
+            helper = [
+                "static uint8_t _ct_byte_checked(int64_t value, const char *name, int line) {",
+                "    if (value < 0 || value > 255) {",
+                '        fprintf(stderr, "ClearText runtime error at line %d: `%s` value %lld is not a byte (0..255)\\n", line, name, (long long)value);',
+                "        abort();",
+                "    }",
+                "    return (uint8_t)value;",
+                "}",
+                "",
+            ]
+        return "\n".join(includes + [""] + helper + self.struct_defs()
+                         + [head] + prologue + body + ["}", ""])
 
 
 def emit(fn: IRFunction) -> str:

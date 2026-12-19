@@ -33,13 +33,17 @@ from cleartext.parser import parse_source  # noqa: E402
 
 def _map_type(type_name: str) -> str:
     mapping = {"integer": "int64", "number": "float64", "float": "float64",
-               "boolean": "bool", "bool": "bool", "string": "string"}
+               "boolean": "bool", "bool": "bool", "string": "string", "byte": "byte"}
     if type_name in mapping:
         return mapping[type_name]
     raise ParseError(f"ClearText type {type_name!r} is not in the .ct -> IR subset")
 
 
 def _common_number(a: str, b: str) -> str:
+    if a == "byte":
+        a = "int64"
+    if b == "byte":
+        b = "int64"
     if a == b and a in ("int64", "float64"):
         return a
     if a in ("int64", "float64") and b in ("int64", "float64"):
@@ -82,7 +86,7 @@ class _CtLifter:
                     raise ParseError(
                         f"map key {key!r} is not a C identifier for the .ct -> IR subset")
                 value = self.expr(value_node)
-                if value.resolved_type not in ("int64", "float64", "bool", "string") \
+                if value.resolved_type not in ("int64", "float64", "bool", "string", "byte") \
                         and not value.resolved_type.startswith("struct "):
                     raise ParseError("nested collections are not in the .ct -> IR subset")
                 items.append((key, value))
@@ -146,7 +150,11 @@ class _CtLifter:
                 args = [self.expr(arg) for arg in node.arguments]
                 for arg, expect in zip(args, self.fn.expects):
                     expected = _map_type(expect.type_name)
-                    if arg.resolved_type != ("boolean" if expected == "bool" else expected):
+                    if expected == "byte":
+                        ok = arg.resolved_type in ("byte", "int64")
+                    else:
+                        ok = arg.resolved_type == ("boolean" if expected == "bool" else expected)
+                    if not ok:
                         raise ParseError("recursive call argument type does not match parameter")
                 self.saw_self_call = True
                 ret = self.call_return_type or "int64"
@@ -169,10 +177,16 @@ class _CtLifter:
             declared = node.name not in self.env
             if not declared:
                 cur = self.env[node.name]
-                if cur != ty and not (cur in ("int64", "float64") and ty in ("int64", "float64")):
+                if cur == "byte":
+                    if ty not in ("byte", "int64"):
+                        raise ParseError(
+                            f"cannot store {ty!r} into byte {node.name!r}")
+                    ty = "byte"
+                elif cur != ty and not (cur in ("int64", "float64") and ty in ("int64", "float64")):
                     raise ParseError(
                         f"cannot store {ty!r} into {node.name!r} of type {cur!r}")
-                ty = cur
+                else:
+                    ty = cur
             self.env[node.name] = ty
             bits = 64 if ty in ("int64", "float64") else (
                 1 if ty == "bool" else 0)
@@ -205,7 +219,7 @@ class _CtLifter:
                         and dest.value in ("console", "terminal")):
                     raise ParseError("Show to a file destination is not in the .ct -> IR subset")
             value = self.expr(node.expression)
-            if value.resolved_type not in ("int64", "string", "bool"):
+            if value.resolved_type not in ("int64", "string", "bool", "byte"):
                 raise ParseError(
                     f"Show of type {value.resolved_type!r} is not in the .ct -> IR subset")
             return [IRShow(span=sp, node_id="", expression=value)]

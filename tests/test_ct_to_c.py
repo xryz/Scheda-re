@@ -258,6 +258,36 @@ class CtToC(unittest.TestCase):
                                  text=True).stdout
             self.assertEqual(out, "3\n2\n1\nret 3\n")
 
+    def test_ct_byte_checked_type(self):
+        src = ("using core.\n"
+               "using io.\n"
+               "To add byte:\n"
+               "  expect b as byte.\n"
+               "  Set b to b plus 10.\n"
+               "  return b.\n")
+        c_src = emit(parse_ct_function(src), "c")
+        self.assertIn("uint8_t add_byte(int64_t b__ct_raw)", c_src)
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            driver = ('#include <stdio.h>\n#include <stdlib.h>\nint main(int c, char **v) { '
+                      'printf("%u\\n", (unsigned)add_byte(atoll(v[1]))); return 0; }\n')
+            open(p, "w").write(c_src + driver)
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            ok = subprocess.run([os.path.join(td, "t"), "10"], capture_output=True, text=True)
+            self.assertEqual((ok.returncode, ok.stdout.strip()), (0, "20"))
+            for arg, line in (("250", 5), ("300", 4)):
+                bad = subprocess.run([os.path.join(td, "t"), arg], capture_output=True, text=True)
+                self.assertNotEqual(bad.returncode, 0)
+                self.assertIn(f"line {line}", bad.stderr)
+                self.assertIn("not a byte", bad.stderr)
+        ns = {}
+        exec(compile(core_python(src), "<core>", "exec"), ns)
+        self.assertEqual(ns["add_byte"](10), 20)
+        with self.assertRaises(RuntimeError):
+            ns["add_byte"](250)
+
     def test_ct_refuses_outside_subset(self):
         with self.assertRaises(ParseError):
             parse_ct_function("using core.\nTo f:\n  Set p to {\"x\": 1}.\n  Set y to p[\"z\"].\n  return y.\n")
