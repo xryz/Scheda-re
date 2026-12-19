@@ -564,8 +564,8 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `+ - * /` with `/` as float64 division; comparisons; string literals and `==` via `strcmp`;
   booleans; self-recursive calls; `Repeat for each` over `range numbers using a and b`
   (inclusive) or a numeric list literal, lowered to a C array/index loop; map literals with
-  identifier keys become C structs/records (read-only fields, local/return). Existing
-  `emit(..., "c")` then produces C. Refused honestly: library calls, map mutation/nested maps,
-  Try/With, Show, Call.
+  identifier keys become C structs/records (read-only fields, nested maps, local/return);
+  `Show` of integer/string/boolean prints with printf. Existing `emit(..., "c")` then produces
+  C. Refused honestly: library calls, map mutation, Try/With, Call, Show of floats/destinations.
 - Verified: `sum_to` and `first_over` compile to C and match the core Python compiler on
   inputs; tests in `tests/test_ct_to_c.py` (3 tests).

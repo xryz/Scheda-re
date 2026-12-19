@@ -22,7 +22,7 @@ from ._core import CORE_SRC  # noqa: F401  (bootstraps cleartext.* onto sys.path
 from .from_c import ParseError
 from .ir import (
     IRBoolean, IRFloat, IRIf, IRInteger, IRMap, IRParameter, IRPropertyAccess, IRReturn,
-    IRList, IRString, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
+    IRList, IRShow, IRString, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
     REFunction, REIndex, REWhile, Type, assign_node_ids,
 )
 
@@ -82,13 +82,16 @@ class _CtLifter:
                     raise ParseError(
                         f"map key {key!r} is not a C identifier for the .ct -> IR subset")
                 value = self.expr(value_node)
-                if value.resolved_type not in ("int64", "float64", "bool", "string"):
-                    raise ParseError("nested maps/collections are not in the .ct -> IR subset")
+                if value.resolved_type not in ("int64", "float64", "bool", "string") \
+                        and not value.resolved_type.startswith("struct "):
+                    raise ParseError("nested collections are not in the .ct -> IR subset")
                 items.append((key, value))
             if not items:
                 raise ParseError("empty map literal is not in the .ct -> IR subset")
             signature = [(key, v.resolved_type) for key, v in items]
-            sname = "CT_Record_" + "_".join(f"{k}_{t}" for k, t in signature)
+            sname = "CT_Record_" + "_".join(
+                f"{k}_{t.replace('struct ', '').replace(' ', '_')}"
+                for k, t in signature)
             if sname not in self.record_fields:
                 self.structs.append((sname, [(k, t) for k, t in signature]))
                 self.record_fields[sname] = dict(signature)
@@ -195,6 +198,14 @@ class _CtLifter:
         if isinstance(node, ct_nodes.ReturnStatement):
             value = self.expr(node.expression)
             return [IRReturn(span=sp, node_id="", expression=value)]
+        if isinstance(node, ct_nodes.ShowStatement):
+            if node.destination is not None:
+                raise ParseError("Show to a destination is not in the .ct -> IR subset")
+            value = self.expr(node.expression)
+            if value.resolved_type not in ("int64", "string", "bool"):
+                raise ParseError(
+                    f"Show of type {value.resolved_type!r} is not in the .ct -> IR subset")
+            return [IRShow(span=sp, node_id="", expression=value)]
         if isinstance(node, ct_nodes.RepeatStatement):
             return self._repeat_each(node)
         raise ParseError(f"{type(node).__name__} is not in the .ct -> IR subset")

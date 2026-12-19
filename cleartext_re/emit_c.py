@@ -14,7 +14,7 @@ from .ir import (
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
-    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRMap, IRReference, IRReturn, IRString, IRFunction,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRMap, IRReference, IRReturn, IRShow, IRString, IRFunction,
 )
 
 _CTYPE = {
@@ -40,6 +40,7 @@ class _Emitter:
     def __init__(self, fn: IRFunction):
         self.fn = fn
         self.return_type = getattr(fn, "return_type", "int32")
+        self.uses_show = False
 
     def expr(self, e) -> str:
         if isinstance(e, IRInteger):
@@ -102,6 +103,19 @@ class _Emitter:
                     out.append(f"{pad}return;")
                 else:
                     out.append(f"{pad}return {self.expr(s.expression)};")
+            elif isinstance(s, IRShow):
+                self.uses_show = True
+                if s.destination is not None:
+                    raise UnsafeConstruct("Show to a destination is not supported in the C emitter")
+                t = getattr(s.expression, "resolved_type", "")
+                if t == "int64":
+                    out.append(f'{pad}printf("%lld\\n", (long long)({self.expr(s.expression)}));')
+                elif t == "string":
+                    out.append(f'{pad}printf("%s\\n", {self.expr(s.expression)});')
+                elif t in ("bool", "boolean"):
+                    out.append(f'{pad}printf("%s\\n", ({self.expr(s.expression)}) ? "True" : "False");')
+                else:
+                    raise UnsafeConstruct(f"Show of type {t!r} is not supported in the C emitter")
             elif isinstance(s, REAssign):
                 if s.declared and s.type is not None:
                     t = s.type.resolved_type
@@ -158,7 +172,10 @@ class _Emitter:
         params = ", ".join(f"{ctype(p.type_name)} {p.name}" for p in self.fn.parameters)
         head = f"{ctype(self.return_type)} {self.fn.symbol_name}({params}) {{"
         body = self.block(self.fn.body, 1)
-        return "\n".join(["#include <stdint.h>", "#include <string.h>", ""] + self.struct_defs() + [head] + body + ["}", ""])
+        includes = ["#include <stdint.h>", "#include <string.h>"]
+        if self.uses_show:
+            includes.append("#include <stdio.h>")
+        return "\n".join(includes + [""] + self.struct_defs() + [head] + body + ["}", ""])
 
 
 def emit(fn: IRFunction) -> str:

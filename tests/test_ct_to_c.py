@@ -196,6 +196,44 @@ class CtToC(unittest.TestCase):
         exec(compile(core_python(src), "<core>", "exec"), ns)
         self.assertEqual(ns["make_pair"](4), {"x": 4, "y": 8})
 
+    def test_ct_show_and_nested_map(self):
+        src = ("using core.\n"
+               "using io.\n"
+               "To talk:\n"
+               "  expect a as integer.\n"
+               "  Show a.\n"
+               "  Show \"hi\".\n"
+               "  return a.\n")
+        c_src = emit(parse_ct_function(src), "c")
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            open(p, "w").write(c_src + '#include <stdlib.h>\nint main(int c, char **v) { '
+                                       'return (int)talk(atoll(v[1])); }\n')
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            out = subprocess.run([os.path.join(td, "t"), "3"], capture_output=True,
+                                 text=True).stdout
+            self.assertEqual(out, "3\nhi\n")
+        src2 = ("using core.\n"
+                "To mk:\n"
+                "  expect a as integer.\n"
+                "  Set p to {\"a\": {\"x\": a}}.\n"
+                "  Set v to p[\"a\"][\"x\"].\n"
+                "  return v.\n")
+        c2 = emit(parse_ct_function(src2), "c")
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            driver = ('#include <stdio.h>\n#include <stdlib.h>\nint main(int c, char **v) { '
+                      'printf("%lld\\n", (long long)mk(atoll(v[1]))); return 0; }\n')
+            open(p, "w").write(c2 + driver)
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            out = subprocess.run([os.path.join(td, "t"), "5"], capture_output=True,
+                                 text=True).stdout.strip()
+            self.assertEqual(out, "5")
+
     def test_ct_refuses_outside_subset(self):
         with self.assertRaises(ParseError):
             parse_ct_function("using core.\nTo f:\n  Set p to {\"x\": 1}.\n  Set y to p[\"z\"].\n  return y.\n")
