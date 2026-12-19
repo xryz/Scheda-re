@@ -131,6 +131,9 @@ class _CtLifter:
             if op == "==" and lt == "string" and rt == "string":
                 return REBinary(span=sp, node_id="", resolved_type="boolean",
                                 operator="==", left=left, right=right)
+            if op == "+" and lt == "string" and rt == "string":
+                return RECall(span=sp, node_id="", name="_ct_text_together", args=[left, right],
+                              resolved_type="string")
             if op in ("==", ">", "<"):
                 _common_number(lt, rt)
                 return REBinary(span=sp, node_id="", resolved_type="boolean",
@@ -222,6 +225,36 @@ class _CtLifter:
             if operand.resolved_type not in ("int64", "byte"):
                 raise ParseError("number from integer expects an integer argument")
             return RECast(span=sp, node_id="", resolved_type="float64", operand=operand)
+        if name == "length of":
+            if len(node.arguments) != 1:
+                raise ParseError("length of expects one argument")
+            operand = self.expr(node.arguments[0])
+            if operand.resolved_type != "string":
+                raise ParseError("length of in the .ct -> C subset supports strings only")
+            call = RECall(span=sp, node_id="", name="strlen", args=[operand],
+                          resolved_type="int64")
+            return RECast(span=sp, node_id="", resolved_type="int64", operand=call)
+        if name == "text contains":
+            if len(node.arguments) != 2:
+                raise ParseError("text contains expects two arguments")
+            text = self.expr(node.arguments[0])
+            part = self.expr(node.arguments[1])
+            if text.resolved_type != "string" or part.resolved_type != "string":
+                raise ParseError("text contains expects two strings")
+            call = RECall(span=sp, node_id="", name="strstr", args=[text, part],
+                          resolved_type="int64")
+            return REBinary(span=sp, node_id="", resolved_type="boolean", operator="!=",
+                            left=call,
+                            right=IRInteger(span=sp, node_id="", resolved_type="int64", value=0))
+        if name == "text together":
+            if len(node.arguments) != 2:
+                raise ParseError("text together expects two arguments")
+            left = self.expr(node.arguments[0])
+            right = self.expr(node.arguments[1])
+            if left.resolved_type != "string" or right.resolved_type != "string":
+                raise ParseError("text together expects two strings")
+            return RECall(span=sp, node_id="", name="_ct_text_together", args=[left, right],
+                          resolved_type="string")
         if name == "wrap unsigned":
             if len(node.arguments) != 2:
                 raise ParseError("wrap unsigned expects two arguments")

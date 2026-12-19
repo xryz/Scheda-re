@@ -578,4 +578,4 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 `examples/ct/` holds ClearText functions exercised through `from_ct.parse_ct_function` and the C emitter:
 `checked_byte.ct` (byte range checks -> `uint8_t`), `record_return.ct` (map literal -> C struct), and
-`string_match.ct` (string equality -> `strcmp`), and `reverse_ops.ct` (reverse bitwise/compare/wrap/conversion helpers -> C operators). `tests/test_ct_examples.py` lifts each example, compiles with `gcc`, and runs `reverse_ops.ct` (1,2 -> 4; 5,2 -> 7).
+`string_match.ct` (string equality -> `strcmp`), and `reverse_ops.ct` (reverse bitwise/compare/wrap/conversion helpers -> C operators), and `string_ops.ct` (string `length of` -> `strlen`, `text contains` -> `strstr`, `text together`/`+` -> malloc-backed concat). `tests/test_ct_examples.py` lifts each example, compiles with `gcc`, and runs `reverse_ops.ct` and `string_ops.ct`.

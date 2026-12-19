@@ -1,0 +1,12 @@
+using core.
+using reverse.
+
+# String helpers: length, substring test, concatenation.
+To string ops:
+  expect text as string.
+  Set n to length of using text.
+  Set has to text contains using text and "clear".
+  If has:
+    Set combined to text together using text and "!".
+    return combined.
+  return text.

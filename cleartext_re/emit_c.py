@@ -42,6 +42,7 @@ class _Emitter:
         self.fn = fn
         self.return_type = getattr(fn, "return_type", "int32")
         self.uses_show = False
+        self.uses_concat = False
         self.uses_byte = self.return_type == "byte"
         self.byte_vars: set[str] = set()
 
@@ -68,6 +69,8 @@ class _Emitter:
         if isinstance(e, RERaw):
             raise UnsafeConstruct(e.why)
         if isinstance(e, RECall):
+            if e.name == "_ct_text_together":
+                self.uses_concat = True
             return f"{e.name}({', '.join(self.expr(a) for a in e.args)})"
         if isinstance(e, REUnary):
             return f"({e.operator}{self.expr(e.operand)})"
@@ -209,9 +212,21 @@ class _Emitter:
         includes = ["#include <stdint.h>", "#include <string.h>"]
         if self.uses_show or self.uses_byte:
             includes.append("#include <stdio.h>")
-        if self.uses_byte:
+        if self.uses_byte or self.uses_concat:
             includes.append("#include <stdlib.h>")
         helper = []
+        if self.uses_concat:
+            helper = [
+                "static char *_ct_text_together(const char *a, const char *b) {",
+                "    size_t la = strlen(a), lb = strlen(b);",
+                "    char *out = malloc(la + lb + 1);",
+                "    if (!out) abort();",
+                "    memcpy(out, a, la);",
+                "    memcpy(out + la, b, lb + 1);",
+                "    return out;",
+                "}",
+                "",
+            ]
         if self.uses_byte:
             helper = [
                 "static uint8_t _ct_byte_checked(int64_t value, const char *name, int line) {",
