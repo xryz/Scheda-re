@@ -234,6 +234,30 @@ class CtToC(unittest.TestCase):
                                  text=True).stdout.strip()
             self.assertEqual(out, "5")
 
+    def test_ct_call_and_console_show(self):
+        src = ("using core.\n"
+               "using io.\n"
+               "To count down:\n"
+               "  expect n as integer.\n"
+               "  If n is greater than 0:\n"
+               "    Show n on console.\n"
+               "    Set m to n minus 1.\n"
+               "    Call count down using m.\n"
+               "  return n.\n")
+        c_src = emit(parse_ct_function(src), "c")
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "t.c")
+            open(p, "w").write(c_src + '#include <stdio.h>\n#include <stdlib.h>\n'
+                                       'int main(int c, char **v) { '
+                                       'printf("ret %lld\\n", (long long)count_down(atoll(v[1]))); '
+                                       'return 0; }\n')
+            cc = subprocess.run(["gcc", "-O0", "-w", "-o", os.path.join(td, "t"), p],
+                                capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, cc.stderr)
+            out = subprocess.run([os.path.join(td, "t"), "3"], capture_output=True,
+                                 text=True).stdout
+            self.assertEqual(out, "3\n2\n1\nret 3\n")
+
     def test_ct_refuses_outside_subset(self):
         with self.assertRaises(ParseError):
             parse_ct_function("using core.\nTo f:\n  Set p to {\"x\": 1}.\n  Set y to p[\"z\"].\n  return y.\n")

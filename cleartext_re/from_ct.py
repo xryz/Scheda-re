@@ -22,7 +22,7 @@ from ._core import CORE_SRC  # noqa: F401  (bootstraps cleartext.* onto sys.path
 from .from_c import ParseError
 from .ir import (
     IRBoolean, IRFloat, IRIf, IRInteger, IRMap, IRParameter, IRPropertyAccess, IRReturn,
-    IRList, IRShow, IRString, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
+    IRCallStatement, IRList, IRShow, IRString, RECall, REAssign, REBinary, REBreak, RECast, REContinue, REReference,
     REFunction, REIndex, REWhile, Type, assign_node_ids,
 )
 
@@ -200,12 +200,20 @@ class _CtLifter:
             return [IRReturn(span=sp, node_id="", expression=value)]
         if isinstance(node, ct_nodes.ShowStatement):
             if node.destination is not None:
-                raise ParseError("Show to a destination is not in the .ct -> IR subset")
+                dest = node.destination
+                if not (isinstance(dest, ct_nodes.StringLiteral)
+                        and dest.value in ("console", "terminal")):
+                    raise ParseError("Show to a file destination is not in the .ct -> IR subset")
             value = self.expr(node.expression)
             if value.resolved_type not in ("int64", "string", "bool"):
                 raise ParseError(
                     f"Show of type {value.resolved_type!r} is not in the .ct -> IR subset")
             return [IRShow(span=sp, node_id="", expression=value)]
+        if isinstance(node, ct_nodes.CallStatement):
+            value = self.expr(node.expression)
+            if not isinstance(value, RECall) or value.name != self.fn.python_name:
+                raise ParseError("Call of a non-self function is not in the .ct -> IR subset")
+            return [IRCallStatement(span=sp, node_id="", expression=value)]
         if isinstance(node, ct_nodes.RepeatStatement):
             return self._repeat_each(node)
         raise ParseError(f"{type(node).__name__} is not in the .ct -> IR subset")

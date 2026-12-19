@@ -14,7 +14,7 @@ from .ir import (
     REFieldAssign, REIndex, REIndexAssign, REPointerAssign, REReference, RERaw, RETernary,
     REUnary, REWhile, REZero, IRPropertyAccess,
     UnsafeConstruct,
-    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRMap, IRReference, IRReturn, IRShow, IRString, IRFunction,
+    IRBinary, IRBoolean, IRFloat, IRIf, IRInteger, IRList, IRMap, IRReference, IRReturn, IRShow, IRString, IRFunction, IRCallStatement,
 )
 
 _CTYPE = {
@@ -103,6 +103,8 @@ class _Emitter:
                     out.append(f"{pad}return;")
                 else:
                     out.append(f"{pad}return {self.expr(s.expression)};")
+            elif isinstance(s, IRCallStatement):
+                out.append(f"{pad}{self.expr(s.expression)};")
             elif isinstance(s, IRShow):
                 self.uses_show = True
                 if s.destination is not None:
