@@ -579,3 +579,13 @@ python3 ct_port_harness.py ct_port/syntax.ct
 `examples/ct/` holds ClearText functions exercised through `from_ct.parse_ct_function` and the C emitter:
 `checked_byte.ct` (byte range checks -> `uint8_t`), `record_return.ct` (map literal -> C struct), and
 `string_match.ct` (string equality -> `strcmp`), and `reverse_ops.ct` (reverse bitwise/compare/wrap/conversion helpers -> C operators), and `string_ops.ct` (string `length of` -> `strlen`, `text contains` -> `strstr`, `text together`/`+` -> malloc-backed concat). `tests/test_ct_examples.py` lifts each example, compiles with `gcc`, and runs `reverse_ops.ct` and `string_ops.ct`.
+
+## Update 2026-12-25 — living evidence and roadmap
+
+The core now runs internal ClearText tools daily in the cabinet (`cleartext-tools`: PKB date
+auditor, harness dashboard, daily planner renderer, homelab health board) with a pinned software
+stack, measurement harness and runnable paper (`PAPER.md`). ClearText-RE remains an extension:
+the core path stays on Python emission, and reverse transpilation keeps its own roadmap —
+front-end coverage for pointers/structs and the three backends (Python/Zig/C) with differential
+harnesses. Public release of the core is gated on living internal usage and the compiler gaps it
+exposes; the RE examples and 30-solution catalogue are inputs to that, not a substitute for it.
