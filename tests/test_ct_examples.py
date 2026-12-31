@@ -5,8 +5,9 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CORE_SRC = os.environ.get("SCHEDA_CORE_SRC", "/opt/scheda-core/src")
 sys.path.insert(0, ROOT)
-sys.path.insert(0, "/opt/scheda-core/src")
+sys.path.insert(0, CORE_SRC)
 
 from scheda_re import emit  # noqa: E402
 from scheda_re.from_ct import parse_ct_function  # noqa: E402

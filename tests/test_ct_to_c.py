@@ -5,8 +5,9 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CORE_SRC = os.environ.get("SCHEDA_CORE_SRC", "/opt/scheda-core/src")
 sys.path.insert(0, ROOT)
-sys.path.insert(0, "/opt/scheda-core/src")
+sys.path.insert(0, CORE_SRC)
 
 from scheda_re import emit  # noqa: E402
 from scheda_re.from_c import ParseError  # noqa: E402
@@ -18,7 +19,7 @@ def core_python(src: str) -> str:
         p = os.path.join(td, "prog.ct")
         with open(p, "w") as fh:
             fh.write(src)
-        env = dict(os.environ, PYTHONPATH="/opt/scheda-core/src")
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
         r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", p, "--stdout"],
                            capture_output=True, text=True, env=env)
         if r.returncode != 0:

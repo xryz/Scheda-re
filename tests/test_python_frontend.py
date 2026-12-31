@@ -41,7 +41,8 @@ def compile_ct(src: str) -> str:
         path = os.path.join(td, "prog.ct")
         with open(path, "w") as fh:
             fh.write(src)
-        env = dict(os.environ, PYTHONPATH="/opt/scheda-core/src")
+        core_src = os.environ.get("SCHEDA_CORE_SRC", "/opt/scheda-core/src")
+        env = dict(os.environ, PYTHONPATH=core_src)
         r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", path,
                             "--stdout"], capture_output=True, text=True, env=env)
         if r.returncode != 0:

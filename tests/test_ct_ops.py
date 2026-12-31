@@ -9,13 +9,15 @@ sys.path.insert(0, ROOT)
 
 from scheda_re import emit, parse_function  # noqa: E402
 
+CORE_SRC = os.environ.get("SCHEDA_CORE_SRC", "/opt/scheda-core/src")
+
 
 def compile_ct(src: str) -> str:
     with tempfile.TemporaryDirectory() as td:
         p = os.path.join(td, "p.ct")
         with open(p, "w") as fh:
             fh.write(src)
-        env = dict(os.environ, PYTHONPATH="/opt/scheda-core/src")
+        env = dict(os.environ, PYTHONPATH=CORE_SRC)
         r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", p, "--stdout"],
                            capture_output=True, text=True, env=env)
         if r.returncode != 0:
