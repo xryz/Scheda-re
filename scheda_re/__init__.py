@@ -1,4 +1,4 @@
-"""ClearText-RE: lift a decompiled function to the core's IR envelope, extended for RE,
+"""Scheda-RE: lift a decompiled function to the core's IR envelope, extended for RE,
 and emit a reimplementation."""
 from __future__ import annotations
 

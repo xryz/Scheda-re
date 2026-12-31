@@ -15,8 +15,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cleartext_re import emit, parse_function  # noqa: E402
-from cleartext_re.emit_zig import zty  # noqa: E402
+from scheda_re import emit, parse_function  # noqa: E402
+from scheda_re.emit_zig import zty  # noqa: E402
 from diff_harness import _struct_fields, driver as c_driver, test_inputs  # noqa: E402
 
 ZIG = shutil.which("zig") or ("/opt/zig/zig" if os.path.exists("/opt/zig/zig") else None)

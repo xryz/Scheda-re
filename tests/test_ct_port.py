@@ -63,10 +63,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -96,9 +96,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -163,10 +163,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -196,9 +196,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -273,10 +273,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -306,9 +306,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -373,10 +373,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -406,9 +406,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -499,10 +499,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -532,9 +532,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -599,10 +599,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -632,9 +632,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -725,10 +725,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -758,9 +758,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -825,10 +825,10 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC
-        from cleartext_re import emit, parse_function
-        from cleartext_re.ir import UnsafeConstruct
+        from scheda_re import emit, parse_function
+        from scheda_re.ir import UnsafeConstruct
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_cli.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -858,9 +858,9 @@ class CtPort(unittest.TestCase):
         import subprocess
         import tempfile
         from diff_harness_ct import CORE_SRC, compile_ct
-        from cleartext_re import emit, parse_function
+        from scheda_re import emit, parse_function
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile",
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile",
                             os.path.join(ROOT, "ct_port", "re_to_ct.ct"), "--stdout"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)

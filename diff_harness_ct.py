@@ -1,10 +1,10 @@
-"""Differential harness: original C (gcc oracle) vs the ClearText `.ct` emitted from the IR.
+"""Differential harness: original C (gcc oracle) vs the Scheda `.ct` emitted from the IR.
 
-The `.ct` source is compiled by the ClearText core compiler itself (`cleartext compile --stdout`
+The `.ct` source is compiled by the Scheda core compiler itself (`scheda compile --stdout`
 -> Python) and the resulting Python function is run on the same inputs as the gcc binary.
 
-ClearText `integer` is unbounded, so the input pool is restricted to small values: a C int32
-overflow is not representable in ClearText and is not silently compared.
+Scheda `integer` is unbounded, so the input pool is restricted to small values: a C int32
+overflow is not representable in Scheda and is not silently compared.
 
     python3 diff_harness_ct.py examples/add.c [examples/ifelse.c ...]
 """
@@ -18,10 +18,10 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cleartext_re import emit, parse_function  # noqa: E402
+from scheda_re import emit, parse_function  # noqa: E402
 from diff_harness import driver, run, test_inputs  # noqa: E402
 
-CORE_SRC = os.environ.get("CLEARTEXT_CORE_SRC", "/opt/cleartext-core/src")
+CORE_SRC = os.environ.get("SCHEDA_CORE_SRC", "/opt/scheda-core/src")
 
 
 def compile_ct(ct_source: str, td: str) -> str:
@@ -29,10 +29,10 @@ def compile_ct(ct_source: str, td: str) -> str:
     with open(ct_path, "w") as fh:
         fh.write(ct_source)
     env = dict(os.environ, PYTHONPATH=CORE_SRC)
-    r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile", ct_path, "--stdout"],
+    r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", ct_path, "--stdout"],
                        capture_output=True, text=True, env=env)
     if r.returncode != 0:
-        raise RuntimeError(f"cleartext compile failed:\n{r.stdout}{r.stderr}")
+        raise RuntimeError(f"scheda compile failed:\n{r.stdout}{r.stderr}")
     return r.stdout
 
 

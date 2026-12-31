@@ -6,8 +6,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from cleartext_re import emit, parse_function
-from cleartext_re.ir import RERaw, UnsafeConstruct, assign_node_ids, IRReturn
+from scheda_re import emit, parse_function
+from scheda_re.ir import RERaw, UnsafeConstruct, assign_node_ids, IRReturn
 from diff_harness import compare
 
 EX = os.path.join(ROOT, "examples")

@@ -1,6 +1,6 @@
 """Python front-end — lift a Python function into the same RE IR the C front-end builds.
 
-The point: one IR, many languages. A Python function parsed here can be emitted to ClearText
+The point: one IR, many languages. A Python function parsed here can be emitted to Scheda
 (`ct`), Python, C or Zig by the existing emitters, so Python becomes another source language
 for the `translation-ct` idea rather than a separate pipeline.
 

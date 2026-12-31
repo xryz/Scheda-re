@@ -6,7 +6,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from cleartext_re import emit, parse_function
+from scheda_re import emit, parse_function
 from diff_harness import compare
 
 EX = os.path.join(ROOT, "examples")
@@ -50,7 +50,7 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(src, "skip_three", 6), 12)
 
     def test_continue_refused_in_lowered_for_and_allowed_in_dowhile(self):
-        from cleartext_re.from_c import ParseError
+        from scheda_re.from_c import ParseError
         with self.assertRaises(ParseError):
             parse_function("int f(int n) { for (int i = 0; i < n; i++) { if (i == 1) { continue; } } return n; }")
         src = ("int f(int n) { int c = 0; int i = 0; do { i++; "
@@ -116,7 +116,7 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(src, "check_null", 5), 1)
 
     def test_pointer_edges_refused(self):
-        from cleartext_re.from_c import ParseError
+        from scheda_re.from_c import ParseError
         for src in ["int f(int a) { int **pp; return a; }",
                     "int f(int a) { int *p = &a; return *(int *)p; }",
                     "int f(int *p) { return *(p + 1); }"]:
@@ -139,7 +139,7 @@ class Frontend(unittest.TestCase):
         self.assertEqual(run_py(src, "sum_fields", 3, 4), 8)
 
     def test_switch_fallthrough_refused(self):
-        from cleartext_re.from_c import ParseError
+        from scheda_re.from_c import ParseError
         with self.assertRaises(ParseError):
             parse_function("int f(int x){ switch(x){ case 1: case 2: return 1; } return 0; }")
 

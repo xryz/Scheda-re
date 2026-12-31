@@ -18,8 +18,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cleartext_re import emit, parse_function  # noqa: E402
-from cleartext_re.ir import REFunction  # noqa: E402
+from scheda_re import emit, parse_function  # noqa: E402
+from scheda_re.ir import REFunction  # noqa: E402
 
 _INT_RANGES = {
     "int8": (-128, 127), "int16": (-32768, 32767),
@@ -47,7 +47,7 @@ def _c_fmt_arg(t: str, v: str):
 
 
 def driver(fn: REFunction) -> str:
-    from cleartext_re.emit_c import ctype
+    from scheda_re.emit_c import ctype
     ret = getattr(fn, "return_type", "int32")
     params = fn.parameters
     proto = f"{ctype(ret)} {fn.symbol_name}(" + ", ".join(f"{ctype(p.type_name)}" for p in params) + ");"

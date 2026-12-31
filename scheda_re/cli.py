@@ -1,4 +1,4 @@
-"""cleartext_re CLI — lift a C file and print the reimplementation."""
+"""scheda_re CLI — lift a C file and print the reimplementation."""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,7 @@ from . import emit, parse_function
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="cleartext_re")
+    p = argparse.ArgumentParser(prog="scheda_re")
     p.add_argument("cmd", choices=["from-c", "from-decompiled"])
     p.add_argument("path")
     p.add_argument("--emit", default="python", choices=["ct", "python", "zig", "c"])

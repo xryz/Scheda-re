@@ -1,13 +1,13 @@
-"""ClearText (`.ct`) -> RE IR front-end.
+"""Scheda (`.ct`) -> RE IR front-end.
 
-Parses one ClearText core function and lifts it into the shared RE IR so the existing
-emitters (C, Zig, Python, ClearText) can consume a `.ct` program. This closes the
+Parses one Scheda core function and lifts it into the shared RE IR so the existing
+emitters (C, Zig, Python, Scheda) can consume a `.ct` program. This closes the
 `.ct -> IR -> C` path at the slice the language currently has.
 
 Honest subset (anything else raises ParseError):
 
   * one top-level `To name:` function with `expect` parameters typed `integer`, `number`
-    or `boolean`; the ClearText `integer` is unbounded, so it maps to RE `int64` and results
+    or `boolean`; the Scheda `integer` is unbounded, so it maps to RE `int64` and results
     are exact within int64 (a width choice, recorded like the Python front-end's int32);
   * statements: `Set`, `If`/`Otherwise`, `Repeat while`, `break.`, `continue.`, `return`;
   * expressions: integer/float/boolean literals, local names, `+ - * /`, `== > <`
@@ -18,7 +18,7 @@ Honest subset (anything else raises ParseError):
 """
 from __future__ import annotations
 
-from ._core import CORE_SRC  # noqa: F401  (bootstraps cleartext.* onto sys.path)
+from ._core import CORE_SRC  # noqa: F401  (bootstraps scheda.* onto sys.path)
 from .from_c import ParseError
 from .ir import (
     IRBoolean, IRFloat, IRIf, IRInteger, IRMap, IRParameter, IRPropertyAccess, IRReturn,
@@ -26,9 +26,9 @@ from .ir import (
     REFunction, REIndex, REUnary, REWhile, Type, assign_node_ids,
 )
 
-from cleartext import ast_nodes as ct_nodes  # noqa: E402
-from cleartext.errors import ClearTextError  # noqa: E402
-from cleartext.parser import parse_source  # noqa: E402
+from scheda import ast_nodes as ct_nodes  # noqa: E402
+from scheda.errors import SchedaError  # noqa: E402
+from scheda.parser import parse_source  # noqa: E402
 
 
 def _map_type(type_name: str) -> str:
@@ -36,7 +36,7 @@ def _map_type(type_name: str) -> str:
                "boolean": "bool", "bool": "bool", "string": "string", "byte": "byte"}
     if type_name in mapping:
         return mapping[type_name]
-    raise ParseError(f"ClearText type {type_name!r} is not in the .ct -> IR subset")
+    raise ParseError(f"Scheda type {type_name!r} is not in the .ct -> IR subset")
 
 
 def _common_number(a: str, b: str) -> str:
@@ -445,12 +445,12 @@ class _CtLifter:
 def parse_ct_function(src: str) -> REFunction:
     try:
         program = parse_source(src)
-    except ClearTextError as exc:
-        raise ParseError(f"ClearText syntax error: {exc}") from exc
+    except SchedaError as exc:
+        raise ParseError(f"Scheda syntax error: {exc}") from exc
     functions = [s for s in program.statements if isinstance(s, ct_nodes.FunctionDef)]
     others = [s for s in program.statements if not isinstance(s, ct_nodes.FunctionDef)]
     if others or len(functions) != 1:
-        raise ParseError("expected exactly one top-level ClearText function")
+        raise ParseError("expected exactly one top-level Scheda function")
     lifter = _CtLifter(functions[0])
     rf = lifter.lift()
     if (lifter.saw_self_call and lifter.call_return_type is None

@@ -1,4 +1,4 @@
-"""ClearText (.ct) emitter: IR -> Standard-dialect ClearText, compiled by the core compiler."""
+"""Scheda (.ct) emitter: IR -> Standard-dialect Scheda, compiled by the core compiler."""
 import os
 import sys
 import tempfile
@@ -6,8 +6,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from cleartext_re import emit, parse_function  # noqa: E402
-from cleartext_re.ir import UnsafeConstruct  # noqa: E402
+from scheda_re import emit, parse_function  # noqa: E402
+from scheda_re.ir import UnsafeConstruct  # noqa: E402
 from diff_harness_ct import compare, compile_ct  # noqa: E402
 
 EX = os.path.join(ROOT, "examples")
@@ -19,7 +19,7 @@ def _read(*parts):
 
 
 def run_ct(src: str, name: str, *args):
-    """Emit .ct, compile it with the ClearText core compiler, run the resulting Python."""
+    """Emit .ct, compile it with the Scheda core compiler, run the resulting Python."""
     ct = emit(parse_function(src), "ct")
     with tempfile.TemporaryDirectory(prefix="ct-test-") as td:
         py = compile_ct(ct, td)
@@ -28,7 +28,7 @@ def run_ct(src: str, name: str, *args):
     return ct, ns[name](*args)
 
 
-class ClearTextEmitter(unittest.TestCase):
+class SchedaEmitter(unittest.TestCase):
     def test_add_exact_ct(self):
         ct, v = run_ct(_read("add.c"), "add", 2, 3)
         self.assertEqual(v, 5)

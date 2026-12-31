@@ -6,11 +6,11 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, "/opt/cleartext-core/src")
+sys.path.insert(0, "/opt/scheda-core/src")
 
-from cleartext_re import emit  # noqa: E402
-from cleartext_re.from_c import ParseError  # noqa: E402
-from cleartext_re.from_ct import parse_ct_function  # noqa: E402
+from scheda_re import emit  # noqa: E402
+from scheda_re.from_c import ParseError  # noqa: E402
+from scheda_re.from_ct import parse_ct_function  # noqa: E402
 
 
 def core_python(src: str) -> str:
@@ -18,8 +18,8 @@ def core_python(src: str) -> str:
         p = os.path.join(td, "prog.ct")
         with open(p, "w") as fh:
             fh.write(src)
-        env = dict(os.environ, PYTHONPATH="/opt/cleartext-core/src")
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile", p, "--stdout"],
+        env = dict(os.environ, PYTHONPATH="/opt/scheda-core/src")
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", p, "--stdout"],
                            capture_output=True, text=True, env=env)
         if r.returncode != 0:
             raise RuntimeError(r.stdout + r.stderr)

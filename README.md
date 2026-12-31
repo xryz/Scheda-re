@@ -1,13 +1,17 @@
-# ClearText-RE
+# Scheda-RE
 
-An extension of ClearText for **reverse engineering**: take a decompiled function (C today,
-other front-ends later), lift it to a ClearText-shaped IR, and emit a working reimplementation
+## Support Scheda
+
+If Scheda is useful to you, you can leave a tip on Ko-fi: <https://ko-fi.com/kris690383>.
+
+An extension of Scheda for **reverse engineering**: take a decompiled function (C today,
+other front-ends later), lift it to a Scheda-shaped IR, and emit a working reimplementation
 in a target language.
 
 ## Why this is an extension, not a feature
 
-The ClearText roadmap puts *reverse transpilation* out of scope for the core path — the Standard
-syntax stays stable, and 1.0 is gated on contributor feedback rather than feature volume. ClearText-RE
+The Scheda roadmap puts *reverse transpilation* out of scope for the core path — the Standard
+syntax stays stable, and 1.0 is gated on contributor feedback rather than feature volume. Scheda-RE
 is therefore a separate project that reuses the core's IR and type machinery, adds the RE front-end,
 and keeps the backends behind one interface.
 
@@ -26,7 +30,7 @@ A vertical slice, tiny on purpose: parse a three-line C function into IR, emit P
 and check the answer. If that path works end to end, the IR is real enough to grow.
 
 ```
-python3 -m cleartext_re.cli from-c examples/add.c --emit python
+python3 -m scheda_re.cli from-c examples/add.c --emit python
 python3 -m unittest discover -s tests -v
 ```
 
@@ -64,7 +68,7 @@ with one timeout-skip; div/mod by zero: C SIGFPE, Zig panic — both abort, coun
 **S5 first slice — decompiler front-end (2026-12-17).** `from_decompiler.py` normalises
 Ghidra-style output (comments, WARNING lines, calling-convention qualifiers, width aliases:
 `undefined4 -> uint32_t`, `uint -> uint32_t`, `ulong -> uint64_t`, `byte -> uint8_t`, …) and
-hands it to the C front-end. `python3 -m cleartext_re.cli from-decompiled examples/ghidra_sample.c
+hands it to the C front-end. `python3 -m scheda_re.cli from-decompiled examples/ghidra_sample.c
 --emit python`. Two samples (`ghidra_sample.c`, `ghidra_alias.c`) pass the C and Zig differential
 harnesses against their normalised C; pointers in decompiler output are still refused.
 **Pointer slice (2026-12-17).** Pointers to scalars lift: `int *p; p = &x; *p = v; y = *p;` and
@@ -91,11 +95,11 @@ python3 diff_harness.py examples/add.c examples/div.c examples/mod.c examples/wr
 
 21 tests green (`python3 -m unittest discover -s tests`), including the differential harness.
 
-## Rebased on the ClearText core IR (2026-12-16)
+## Rebased on the Scheda core IR (2026-12-16)
 
-The IR is no longer a lookalike: it is the core's `cleartext.ir` envelope, extended only where the
-core cannot carry the construct faithfully. The core checkout is read from `$CLEARTEXT_CORE_SRC`
-or `/opt/cleartext-core/src` (Forgejo `forgejo_admin/cleartext` @ `96c7136`), imported never edited.
+The IR is no longer a lookalike: it is the core's `scheda.ir` envelope, extended only where the
+core cannot carry the construct faithfully. The core checkout is read from `$SCHEDA_CORE_SRC`
+or `/opt/scheda-core/src` (Forgejo `forgejo_admin/scheda` @ `96c7136`), imported never edited.
 
 - **Imported from the core**: `IRNode` (every node has `span` + `node_id`), `SourceSpan`,
   `IRFunction`, `IRParameter`, `IRReturn`, `IRIf`, `IRInteger`, `IRFloat`, `IRBoolean`,
@@ -111,36 +115,36 @@ or `/opt/cleartext-core/src` (Forgejo `forgejo_admin/cleartext` @ `96c7136`), im
 
 ```
 python3 -m unittest discover -s tests -v     # 16 tests
-python3 -m cleartext_re.cli from-c examples/fact.c --emit python
+python3 -m scheda_re.cli from-c examples/fact.c --emit python
 ```
 
 
-## Target language: ClearText (`.ct`) — 2026-12-17 re-scope
+## Target language: Scheda (`.ct`) — 2026-12-17 re-scope
 
-Principal correction: the extension's output target is **`.ct` source** (ClearText Standard
+Principal correction: the extension's output target is **`.ct` source** (Scheda Standard
 dialect), and the extension itself should be written in `.ct` as far as the dialect allows;
 the goal is a central repository of reusable `.ct` solutions.
 
-`emit_ct.py` (target `ct`, also `--emit ct`) emits ClearText from the IR where the dialect can
+`emit_ct.py` (target `ct`, also `--emit ct`) emits Scheda from the IR where the dialect can
 say the same thing, and refuses the rest with `UnsafeConstruct`:
 
-- types: signed C integers -> `integer` (ClearText integers are unbounded — the original width is
+- types: signed C integers -> `integer` (Scheda integers are unbounded — the original width is
   recorded in the provenance record, not expressible in `.ct`); `float64` -> `number`;
   `boolean`, `string`
-- ops: `+ - *`, `/` only on floats (ClearText `/` is float division), `==` `>` `<` as
+- ops: `+ - *`, `/` only on floats (Scheda `/` is float division), `==` `>` `<` as
   `is equal to` / `is greater than` / `is less than`
 - statements: `Set x to e.`, `return e.`, `If` / `Otherwise`; `If 1:` synthetic wrappers flattened
-- ClearText requires a top-level `return`, so early returns inside `If` are lowered to a
+- Scheda requires a top-level `return`, so early returns inside `If` are lowered to a
   single-exit `Set result to ...` + `return result.`
-- no parentheses in ClearText: precedence is comparison < `+ -` < `* /`, left-assoc; trees that
+- no parentheses in Scheda: precedence is comparison < `+ -` < `* /`, left-assoc; trees that
   need parentheses in C are hoisted into `Set tmp_N to ...` statements
 - refused: unsigned types, `%`, bitwise, shifts, `&& || !`, `!= <= >=`, integer division, casts,
   arrays, structs, pointers, `while`/`for`/`do` (only Repeat-for-each exists), `break`/`continue`,
   ternary, integer conditions
 
-Verification: `diff_harness_ct.py` compiles the emitted `.ct` with the **ClearText core compiler**
-(`cleartext compile --stdout`) and compares the compiled Python against the gcc-built original on
-small inputs (no int32 overflow — ClearText integer is unbounded):
+Verification: `diff_harness_ct.py` compiles the emitted `.ct` with the **Scheda core compiler**
+(`scheda compile --stdout`) and compares the compiled Python against the gcc-built original on
+small inputs (no int32 overflow — Scheda integer is unbounded):
 
 ```
 python3 diff_harness_ct.py examples/add.c examples/ifelse.c
@@ -152,11 +156,11 @@ python3 diff_harness_ct.py examples/add.c examples/ifelse.c
 
 ## Core library extension + `.ct` port (2026-12-17)
 
-- **Core library `reverse`** (`/opt/cleartext-core/src/cleartext/libraries/schemas/reverse.toml`,
+- **Core library `reverse`** (`/opt/scheda-core/src/scheda/libraries/schemas/reverse.toml`,
   core `main` `53fb67b`/`546463d`): C integer semantics (`remainder`, `integer divide`),
   bitwise/shift ops, `wrap signed`/`wrap unsigned`, boolean/comparison helpers, text/list/map
-  accessors — the primitives ClearText lacks. `using reverse.` in any `.ct`.
-- **`.ct` port** (`ct_port/`): extension logic rewritten as ClearText modules, verified by
+  accessors — the primitives Scheda lacks. `using reverse.` in any `.ct`.
+- **`.ct` port** (`ct_port/`): extension logic rewritten as Scheda modules, verified by
   `ct_port_harness.py` which compiles the `.ct` through the core compiler and diffs against the
   Python implementation. First module `ct_port/syntax.ct`: operator phrase/level tables,
   `ct_type`, `ct_name` — 63/63 equal.
@@ -170,7 +174,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` port: expression parser (2026-12-17)
 
-- `ct_port/expr.ct` — C expression parser in ClearText: precedence climbing (`c precedence` 1..10),
+- `ct_port/expr.ct` — C expression parser in Scheda: precedence climbing (`c precedence` 1..10),
   unary `- ! ~`, parens, literals (int/hex/float), identifiers, calls; emits a type-annotated
   S-expression `(<type> bin <op> <left> <right>)` etc. so the resolved type of every node is in the
   text. 25/25 expressions equal to the Python `P` parser (`ct_port_harness.py` `check_expr`).
@@ -179,17 +183,17 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` port: type parser + signature (2026-12-17)
 
-- `ct_port/types.ct` — C type parser and function-signature parser in ClearText: type word scanning,
+- `ct_port/types.ct` — C type parser and function-signature parser in Scheda: type word scanning,
   the C type table (`c type of key`), pointer suffix, parameter list with a `types` map
   (`map put`), signature (`parse signature text`). `ct_port_harness.py` `check_types`:
   **26/26 non-struct example files equal** to the Python `parse_function` signature; 5 struct
   files skipped (struct types not ported yet — raises in `.ct`).
-- ClearText scoping fact measured: a variable `Set` inside an `If`/`Otherwise` branch does not
+- Scheda scoping fact measured: a variable `Set` inside an `If`/`Otherwise` branch does not
   escape the block in the type checker — initialise before the branch and assign inside it.
 
 ## `.ct` port: statement parser (2026-12-17)
 
-- `ct_port/stmts.ct` — statements in ClearText: `return` (with/without value), `if`/`else` with
+- `ct_port/stmts.ct` — statements in Scheda: `return` (with/without value), `if`/`else` with
   block-or-single-statement bodies, `while`, scalar declarations (`T x;` zero-initialised,
   `T x = e;`), assignments (`x = e;`), blocks; statements serialised as S-expressions
   (`(if <cond> (block …) (block …))`, `(assign declared|store <type> <name> <val>)`).
@@ -224,9 +228,9 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `ct_port_harness.py` `check_func`: **16/31 example functions equal** to the Python
   `parse_function`; the other 15 raise in `.ct` because they use the not-yet-ported constructs
   (pointers, casts, arrays, structs, ternary, `continue`). 0 mismatches.
-- Core question answered: the ClearText core compiles **only to Python** (`PythonBackend`,
+- Core question answered: the Scheda core compiles **only to Python** (`PythonBackend`,
   `compile`, `transpile-python`; no C/Zig backend exists). `emit_c.py` / `emit_zig.py` live in
-  cleartext-re against the RE-extended IR; C/Zig from the core IR would be a new extension.
+  scheda-re against the RE-extended IR; C/Zig from the core IR would be a new extension.
 
 ## `.ct` port: casts and `continue` (2026-12-17)
 
@@ -297,7 +301,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` port: emit side — expression emitter (2026-12-17)
 
-- `ct_port/emit_expr.ct` — ClearText emitter over the S-expression AST: S-expression tokeniser
+- `ct_port/emit_expr.ct` — Scheda emitter over the S-expression AST: S-expression tokeniser
   (`sexpr tokens`), `emit node from` (literals, refs, binaries with phrase/level tables, calls
   with `using … and …` and `ct_name`), `emit operand from` (precedence hoisting to `Set tmp_N to …`
   lines, counter and indent in a state map), `emit expr text` -> `{"pre", "text"}`.
@@ -332,7 +336,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 ## `.ct` port: emit entry — emit_ct complete (2026-12-17)
 
 - `ct_port/emit_stmt.ct` gained `emit function text` (and helpers `decode type token`,
-  `any top if seq`): full `emit_ct` output in ClearText — `using core.` header, `To <name>:`,
+  `any top if seq`): full `emit_ct` output in Scheda — `using core.` header, `To <name>:`,
   `expect … as <type>.` lines via `ct type`/`ct name`, return-type and parameter validation,
   init literal selection (`0`, `0.0`, `false`, `""`), tail vs direct path, trailing newline.
   `func.ct` now encodes parameter text with `~` so the S-expression is token-parseable.
@@ -342,12 +346,12 @@ python3 ct_port_harness.py ct_port/syntax.ct
   and the `.ct` emitter, each differentially checked against the Python implementation.
 
 
-## `.ct` port: ClearText CLI runner (2026-12-17)
+## `.ct` port: Scheda CLI runner (2026-12-17)
 
 - Core stdlib (`82342d5`): `command line arguments` (`sys.argv[1:]`, dummy `string` arg like
-  `describe screen size using "now"` because ClearText has no zero-arg call syntax) and
+  `describe screen size using "now"` because Scheda has no zero-arg call syntax) and
   `write text to file`.
-- `ct_port/re_to_ct.ct` — the whole pipeline as a ClearText program: reads `argv[1]` with
+- `ct_port/re_to_ct.ct` — the whole pipeline as a Scheda program: reads `argv[1]` with
   `read file as text`, `tokenize text` -> `parse function text` -> `emit function text`, writes
   `<name>.ct` with `write text to file`. Compiled by the core compiler and run with python3;
   output byte-identical to Python `emit_ct.emit` on add.c / ifelse.c / switch.c, and the emitted
@@ -356,7 +360,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` port: Python backend expression emitter (2026-12-17)
 
-- `ct_port/emit_py_expr.ct` — `emit_python` expression emitter in ClearText over the sexpr AST:
+- `ct_port/emit_py_expr.ct` — `emit_python` expression emitter in Scheda over the sexpr AST:
   literals, refs, calls, unary `- ~ !`, casts (float/bool/int rules), binaries with C semantics
   (`_cdiv`/`_crem` helper flags in a state map, `_wrap` to the operand width for signed/unsigned
   ints, comparisons/`&&`/`||` as int 0/1, float ops). Pointer binaries and other unported nodes
@@ -366,7 +370,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` port: Python backend statement emitter (2026-12-17)
 
-- `ct_port/emit_py_stmt.ct` — `emit_python` statement/block emitter in ClearText: return (with
+- `ct_port/emit_py_stmt.ct` — `emit_python` statement/block emitter in Scheda: return (with
   `_store` width/wrap rules and int-literal range pass-through), assign (declared pointer null
   handling), if/otherwise, while, break, continue, fieldassign, idxassign, do-while (while True
   + break). `check_emit_py_stmt`: **68 matched, 14 unported, 0 mismatches** vs Python
@@ -399,7 +403,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` port: emit_c complete — 29/29 functions byte-identical (2026-12-17)
 
-- `ct_port/emit_c.ct`: the C backend in ClearText — fixed-width type map (`c type of`),
+- `ct_port/emit_c.ct`: the C backend in Scheda — fixed-width type map (`c type of`),
   expression emitter (casts, field/index/ternary/zero/addr/deref, binaries), statements
   (declared array/pointer/scalar forms, if/else, while, do-while, break, continue, field/
   index/pointer assignment), struct definitions from the `(structs …)` segment, and the
@@ -407,9 +411,9 @@ python3 ct_port_harness.py ct_port/syntax.ct
   `emit_c.emit`, 0 unported. 73 tests green.
 
 
-## `.ct` port: emit_zig complete — all four backends in ClearText (2026-12-17)
+## `.ct` port: emit_zig complete — all four backends in Scheda (2026-12-17)
 
-- `ct_port/emit_zig.ct`: the Zig backend in ClearText — `z type of` (optional pointers `?*T`,
+- `ct_port/emit_zig.ct`: the Zig backend in Scheda — `z type of` (optional pointers `?*T`,
   array type prefix, struct names, `iN`/`uN`/`fN`), assigned-name scan for `var` vs `const` and
   parameter copies (`arg_x`), wrap/div/rem/shift type rules, cast matrix, `.?.*` deref, truthy
   conversion, struct `extern struct` defs. Verified: **29/29 identical** to Python `emit_zig.emit`,
@@ -418,7 +422,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
   differentially verified against the Python implementation.
 
 
-## `.ct` port: four-target ClearText CLI (2026-12-17)
+## `.ct` port: four-target Scheda CLI (2026-12-17)
 
 - `ct_port/re_cli.ct` — `re_cli.py <ct|python|c|zig> <file.c>`: the full front-end plus all four
   emitters selected by target, writing `<name>.ct/.py/.c/.zig`. Compiled by the core compiler and
@@ -430,7 +434,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## Python front-end: Python -> RE IR -> .ct (2026-12-17)
 
-- `cleartext_re/from_python.py` — `parse_python_function(src)` lifts a Python function (ast)
+- `scheda_re/from_python.py` — `parse_python_function(src)` lifts a Python function (ast)
   into the same RE IR as the C front-end: annotated parameters/return/locals (`int->int32`,
   `float->float64`, `bool`, `str`, RE names accepted), constants, names, `+ - * /`
   (Python `/` is true division -> float64), unary `- !`, comparisons, calls to the function
@@ -445,7 +449,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` emitter widened through the reverse library (2026-12-17)
 
-- `emit_ct` lowers ops ClearText core has no phrase for via `using reverse.` +
+- `emit_ct` lowers ops Scheda core has no phrase for via `using reverse.` +
   hoisted temps: `!= <= >=` (differs/at most/at least), `&& || !` (conjunction/disjunction/
   negate, with `integer from boolean` when the IR type is an int, C truthiness as
   `x is equal to 0`), `& | ^ ~ << >>` (bitwise/shift), `%` (remainder), integer `/`
@@ -470,7 +474,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` emitter: unsigned integers (2026-12-17)
 
-- `uint8/16/32/64` map to ClearText `integer`; unsigned parameters are wrapped at function
+- `uint8/16/32/64` map to Scheda `integer`; unsigned parameters are wrapped at function
   entry (`Set a to wrap unsigned using a and 32.`) and every unsigned arithmetic/bitwise/shift
   result is wrapped at its width (`wrap unsigned using tmp and 32`). Verified via gcc oracle:
   bits.c 60/60, wrapu.c 12/12, compound.c 60/60, 0 mismatches. `ct_port/syntax.ct` accepts
@@ -489,7 +493,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` emitter: arrays and structs (2026-12-17)
 
-- `struct` values become ClearText record literals `{"x": 0, "y": 0}`; field read as
+- `struct` values become Scheda record literals `{"x": 0, "y": 0}`; field read as
   `p["x"]`; field assign as `Set p to map put using p and "x" and v.`; array zero as a list
   literal `[0, 0, 0, 0]`; index read hoisted through `item at using xs and i`; index assign
   as `Set xs to put item using xs and i and v.` (new core reverse function `put item` —
@@ -501,7 +505,7 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct` emitter: struct parameters and returns (2026-12-17)
 
-- Struct types map to ClearText `object` for parameters (`expect p as object.`); struct
+- Struct types map to Scheda `object` for parameters (`expect p as object.`); struct
   returns return the record (single-exit init is `{}`). `ct_port` param parsing now handles
   multi-word types split on the last `~` (struct~Point~p). Verified: point_sum({x:2,y:5}) == 7,
   make_point(4) == {x:4, y:8}; func parity 29/29. 82 tests green.
@@ -527,17 +531,17 @@ python3 ct_port_harness.py ct_port/syntax.ct
   (continue must jump to the condition test). `.ct` port parity kept (including an If next-offset
   fix in the port's statement block emitter). Oracle: break/continue/dowhile/forloop 12/12,
   arrays 60/60; fact 9/12 — the 3 misses are C int32 overflow inputs (255!, 300!, 49!) where
-  ClearText's unbounded `integer` stays exact (known width limitation). 84 tests green.
+  Scheda's unbounded `integer` stays exact (known width limitation). 84 tests green.
 
 
 ## `.ct` emitter: references as cells (2026-12-17)
 
 - Functions that dereference (`REDeref`/`REPointerAssign`) use a cell model: address-taken
-  locals/parameters become ClearText records `{"v": value}` (`Set x to {"v": 0}.` then
+  locals/parameters become Scheda records `{"v": value}` (`Set x to {"v": 0}.` then
   `Set x to set cell using x and v.`); `&x` yields the cell itself; `*p` reads `p["v"]`;
   `*p = v` is `Set p to set cell using p and v.`; pointer params are `expect p as object.`
   and callee mutation is visible to the caller. New core reverse function `set cell`
-  (`dict.__setitem__("v", v) or dict`). `void` returns emit `return 0.` (ClearText requires a
+  (`dict.__setitem__("v", v) or dict`). `void` returns emit `return 0.` (Scheda requires a
   return). Functions with pointers but no deref keep the null-only integer model.
 - Pointer identity: in cell mode `p == q` becomes `same cell using p and q` (new reverse library
   function, Python `is`), `p != q` its negation; null-only mode still refuses.
@@ -556,9 +560,9 @@ python3 ct_port_harness.py ct_port/syntax.ct
 - `ast.Break`/`ast.Continue` lift to `REBreak`/`REContinue`.
 
 
-## ClearText -> IR -> C front-end (2026-12-18)
+## Scheda -> IR -> C front-end (2026-12-18)
 
-- `cleartext_re/from_ct.py`: `parse_ct_function(src)` parses one core ClearText function with
+- `scheda_re/from_ct.py`: `parse_ct_function(src)` parses one core Scheda function with
   the core parser and lifts it into the RE IR subset (integer -> int64 width choice, number ->
   float64, boolean; local `Set`, `If/Otherwise`, `Repeat while`, `break./continue.`, `return`;
   `+ - * /` with `/` as float64 division; comparisons; string literals and `==` via `strcmp`;
@@ -576,15 +580,15 @@ python3 ct_port_harness.py ct_port/syntax.ct
 
 ## `.ct`-to-C example programs
 
-`examples/ct/` holds ClearText functions exercised through `from_ct.parse_ct_function` and the C emitter:
+`examples/ct/` holds Scheda functions exercised through `from_ct.parse_ct_function` and the C emitter:
 `checked_byte.ct` (byte range checks -> `uint8_t`), `record_return.ct` (map literal -> C struct), and
 `string_match.ct` (string equality -> `strcmp`), and `reverse_ops.ct` (reverse bitwise/compare/wrap/conversion helpers -> C operators), and `string_ops.ct` (string `length of` -> `strlen`, `text contains` -> `strstr`, `text together`/`+` -> malloc-backed concat). `tests/test_ct_examples.py` lifts each example, compiles with `gcc`, and runs `reverse_ops.ct` and `string_ops.ct`.
 
 ## Update 2026-12-25 — living evidence and roadmap
 
-The core now runs internal ClearText tools daily in the cabinet (`cleartext-tools`: PKB date
+The core now runs internal Scheda tools daily in the cabinet (`scheda-tools`: PKB date
 auditor, harness dashboard, daily planner renderer, homelab health board) with a pinned software
-stack, measurement harness and runnable paper (`PAPER.md`). ClearText-RE remains an extension:
+stack, measurement harness and runnable paper (`PAPER.md`). Scheda-RE remains an extension:
 the core path stays on Python emission, and reverse transpilation keeps its own roadmap —
 front-end coverage for pointers/structs and the three backends (Python/Zig/C) with differential
 harnesses. Public release of the core is gated on living internal usage and the compiler gaps it

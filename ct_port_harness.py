@@ -1,6 +1,6 @@
 """Differential harness for the `.ct` port of the extension.
 
-Compiles a `.ct` module with the ClearText core compiler and compares the compiled Python
+Compiles a `.ct` module with the Scheda core compiler and compares the compiled Python
 functions against the Python implementation they port (so the port cannot drift).
 
     python3 ct_port_harness.py [ct_port/syntax.ct]
@@ -14,20 +14,20 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from cleartext_re import emit_ct  # noqa: E402
-from cleartext_re.ir import UnsafeConstruct  # noqa: E402
+from scheda_re import emit_ct  # noqa: E402
+from scheda_re.ir import UnsafeConstruct  # noqa: E402
 
-CORE_SRC = os.environ.get("CLEARTEXT_CORE_SRC", "/opt/cleartext-core/src")
+CORE_SRC = os.environ.get("SCHEDA_CORE_SRC", "/opt/scheda-core/src")
 
 
 def load_ct_module(ct_path: str) -> dict:
     with tempfile.TemporaryDirectory(prefix="ct-port-") as td:
         env = dict(os.environ, PYTHONPATH=CORE_SRC)
         r = subprocess.run(
-            [sys.executable, "-m", "cleartext.cli", "compile", ct_path, "--stdout"],
+            [sys.executable, "-m", "scheda.cli", "compile", ct_path, "--stdout"],
             capture_output=True, text=True, env=env)
         if r.returncode != 0:
-            raise RuntimeError(f"cleartext compile failed:\n{r.stdout}{r.stderr}")
+            raise RuntimeError(f"scheda compile failed:\n{r.stdout}{r.stderr}")
         py = r.stdout
     ns: dict = {}
     exec(compile(py, ct_path, "exec"), ns)
@@ -76,7 +76,7 @@ def check_syntax(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def check_lexer(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re.from_c import tokenize, ParseError
+    from scheda_re.from_c import tokenize, ParseError
     ns = load_ct_module(ct_path)
     fn = ns["tokenize_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -100,7 +100,7 @@ def check_lexer(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def _sexpr(n):
-    from cleartext_re.ir import (IRBinary, IRBoolean, IRFloat, IRInteger, RECall,
+    from scheda_re.ir import (IRBinary, IRBoolean, IRFloat, IRInteger, RECall,
                                  REBinary, REReference, REUnary)
     t = n.resolved_type.replace(" ", "~")
     if isinstance(n, IRBoolean):
@@ -113,7 +113,7 @@ def _sexpr(n):
         return f"({t} ref {n.name})"
     if isinstance(n, REUnary):
         return f"({t} un {n.operator} {_sexpr(n.operand)})"
-    from cleartext_re.ir import (IRPropertyAccess, REAddressOf, RECast, REDeref, REIndex, RETernary, REZero)
+    from scheda_re.ir import (IRPropertyAccess, REAddressOf, RECast, REDeref, REIndex, RETernary, REZero)
     if isinstance(n, RECast):
         return f"({t} cast {_sexpr(n.operand)})"
     if isinstance(n, REIndex):
@@ -156,8 +156,8 @@ EXPR_ENV = {"a": "int32", "b": "int32", "u": "uint32", "x": "float64",
 
 
 def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re.from_c import P, tokenize
-    from cleartext_re.ir import Type, type_from_resolved
+    from scheda_re.from_c import P, tokenize
+    from scheda_re.ir import Type, type_from_resolved
     ns = load_ct_module(ct_path)
     fn = ns["parse_expr_text"]
     env = EXPR_ENV
@@ -185,8 +185,8 @@ def check_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def check_types(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re.from_c import tokenize
+    from scheda_re import parse_function
+    from scheda_re.from_c import tokenize
     ns = load_ct_module(ct_path)
     fn = ns["parse_signature_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -272,7 +272,7 @@ def _structs_sx(f):
 
 
 def _stmt_sx(s):
-    from cleartext_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
+    from scheda_re.ir import (IRIf, IRReturn, REAssign, REBreak, REContinue, REDoWhile,
                                  REFieldAssign, REIndexAssign, REPointerAssign, REWhile)
     def _ety(t):
         return t.replace(" ", "~") if t else "-"
@@ -306,7 +306,7 @@ def _stmt_sx(s):
 
 
 def check_stmts(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re.from_c import P, tokenize, stmts as parse_stmts
+    from scheda_re.from_c import P, tokenize, stmts as parse_stmts
     ns = load_ct_module(ct_path)
     fn = ns["parse_stmts_text"]
     passed = failed = 0
@@ -332,8 +332,8 @@ def check_stmts(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re.from_c import tokenize, ParseError
+    from scheda_re import parse_function
+    from scheda_re.from_c import tokenize, ParseError
     ns = load_ct_module(ct_path)
     fn = ns["parse_function_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -380,9 +380,9 @@ def check_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
 
 
 def check_emit_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re.emit_ct import _CtEmitter
-    from cleartext_re.from_c import P, tokenize
-    from cleartext_re.ir import Type, UnsafeConstruct, type_from_resolved
+    from scheda_re.emit_ct import _CtEmitter
+    from scheda_re.from_c import P, tokenize
+    from scheda_re.ir import Type, UnsafeConstruct, type_from_resolved
     ns = load_ct_module(ct_path)
     fn = ns["emit_expr_text"]
     env = EXPR_ENV
@@ -419,9 +419,9 @@ def check_emit_expr(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def check_emit_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re.emit_ct import _CtEmitter
-    from cleartext_re.from_c import P, tokenize, stmts as parse_stmts
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re.emit_ct import _CtEmitter
+    from scheda_re.from_c import P, tokenize, stmts as parse_stmts
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn = ns["emit_stmt_text"]
     passed = failed = 0
@@ -458,9 +458,9 @@ def check_emit_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def check_emit_tail(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re.emit_ct import _CtEmitter, ct_type
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re import parse_function
+    from scheda_re.emit_ct import _CtEmitter, ct_type
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn = ns["emit_tail_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -496,9 +496,9 @@ def check_emit_tail(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 
 def check_emit_func(ct_path: str, verbose: bool = False) -> tuple[int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re import emit as emit_ct_entry
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re import parse_function
+    from scheda_re import emit as emit_ct_entry
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn_ct = ns["emit_function_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -536,9 +536,9 @@ def check_emit_func(ct_path: str, verbose: bool = False) -> tuple[int, int]:
 
 def check_emit_py_expr(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
     from types import SimpleNamespace
-    from cleartext_re.emit_python import _Emitter
-    from cleartext_re.from_c import P, tokenize
-    from cleartext_re.ir import Type, UnsafeConstruct, type_from_resolved
+    from scheda_re.emit_python import _Emitter
+    from scheda_re.from_c import P, tokenize
+    from scheda_re.ir import Type, UnsafeConstruct, type_from_resolved
     ns = load_ct_module(ct_path)
     fn_ct = ns["emit_py_expr_text"]
     env = EXPR_ENV
@@ -578,9 +578,9 @@ def check_emit_py_expr(ct_path: str, verbose: bool = False) -> tuple[int, int, i
 
 def check_emit_py_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
     from types import SimpleNamespace
-    from cleartext_re.emit_python import _Emitter
-    from cleartext_re.from_c import P, tokenize, stmts as parse_stmts
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re.emit_python import _Emitter
+    from scheda_re.from_c import P, tokenize, stmts as parse_stmts
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn_ct = ns["emit_py_stmt_text"]
     matched = unported = failed = 0
@@ -621,9 +621,9 @@ def check_emit_py_stmt(ct_path: str, verbose: bool = False) -> tuple[int, int, i
 
 
 def check_emit_py_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re import emit as emit_entry
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re import parse_function
+    from scheda_re import emit as emit_entry
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn_ct = ns["emit_py_function_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -664,9 +664,9 @@ def check_emit_py_func(ct_path: str, verbose: bool = False) -> tuple[int, int, i
 
 
 def check_emit_c_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re import emit as emit_entry
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re import parse_function
+    from scheda_re import emit as emit_entry
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn_ct = ns["emit_c_function_text"]
     ex_dir = os.path.join(HERE, "examples")
@@ -707,9 +707,9 @@ def check_emit_c_func(ct_path: str, verbose: bool = False) -> tuple[int, int, in
 
 
 def check_emit_zig_func(ct_path: str, verbose: bool = False) -> tuple[int, int, int]:
-    from cleartext_re import parse_function
-    from cleartext_re import emit as emit_entry
-    from cleartext_re.ir import UnsafeConstruct
+    from scheda_re import parse_function
+    from scheda_re import emit as emit_entry
+    from scheda_re.ir import UnsafeConstruct
     ns = load_ct_module(ct_path)
     fn_ct = ns["emit_zig_function_text"]
     ex_dir = os.path.join(HERE, "examples")

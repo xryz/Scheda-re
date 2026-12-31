@@ -231,7 +231,7 @@ class _Emitter:
             helper = [
                 "static uint8_t _ct_byte_checked(int64_t value, const char *name, int line) {",
                 "    if (value < 0 || value > 255) {",
-                '        fprintf(stderr, "ClearText runtime error at line %d: `%s` value %lld is not a byte (0..255)\\n", line, name, (long long)value);',
+                '        fprintf(stderr, "Scheda runtime error at line %d: `%s` value %lld is not a byte (0..255)\\n", line, name, (long long)value);',
                 "        abort();",
                 "    }",
                 "    return (uint8_t)value;",

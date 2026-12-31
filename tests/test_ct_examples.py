@@ -6,10 +6,10 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, "/opt/cleartext-core/src")
+sys.path.insert(0, "/opt/scheda-core/src")
 
-from cleartext_re import emit  # noqa: E402
-from cleartext_re.from_ct import parse_ct_function  # noqa: E402
+from scheda_re import emit  # noqa: E402
+from scheda_re.from_ct import parse_ct_function  # noqa: E402
 
 EXAMPLES = ("checked_byte.ct", "record_return.ct", "string_match.ct", "reverse_ops.ct", "string_ops.ct")
 

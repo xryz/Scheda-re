@@ -7,8 +7,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from cleartext_re import emit, parse_python_function  # noqa: E402
-from cleartext_re.from_c import ParseError  # noqa: E402
+from scheda_re import emit, parse_python_function  # noqa: E402
+from scheda_re.from_c import ParseError  # noqa: E402
 
 
 CASES = [
@@ -41,8 +41,8 @@ def compile_ct(src: str) -> str:
         path = os.path.join(td, "prog.ct")
         with open(path, "w") as fh:
             fh.write(src)
-        env = dict(os.environ, PYTHONPATH="/opt/cleartext-core/src")
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile", path,
+        env = dict(os.environ, PYTHONPATH="/opt/scheda-core/src")
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", path,
                             "--stdout"], capture_output=True, text=True, env=env)
         if r.returncode != 0:
             raise RuntimeError(r.stdout + r.stderr + "\n---\n" + src)

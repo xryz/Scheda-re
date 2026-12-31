@@ -128,7 +128,7 @@ To emit stmt from:
     Set tok2 to item at using toks and arg_pos.
     Set bare to tok2 is equal to ")".
     If bare:
-      Set dead to halt using "`return;` has no ClearText form".
+      Set dead to halt using "`return;` has no Scheda form".
     Set em to emit node from using toks and arg_pos and state and 0.
     Set text to em["text"].
     Set pre to em["pre"].
@@ -374,7 +374,7 @@ To emit stmt from:
     Set typ_ok to disjunction using typ_bool1 and typ_bool2.
     Set cond_ok to disjunction using op_ok and typ_ok.
     If negate using cond_ok:
-      Set dead to halt using "ClearText If requires a boolean condition".
+      Set dead to halt using "Scheda If requires a boolean condition".
     Set em to emit node from using toks and cond_pos and state and 0.
     Set cond_text to em["text"].
     Set pre to em["pre"].
@@ -408,7 +408,7 @@ To emit stmt from:
     Set acc4 to join stmt lines using acc3 and eb_out.
     Set next_f to eb["next"] plus 1.
     return {"out": acc4, "next": next_f}.
-  Set dead to halt using "ClearText target cannot express statement".
+  Set dead to halt using "Scheda target cannot express statement".
   return {"out": "", "next": pos}.
 
 To join text part:
@@ -598,7 +598,7 @@ To emit tail seq from:
     Set arg_tok to item at using toks and arg_pos.
     Set bare to arg_tok is equal to ")".
     If bare:
-      Set dead to halt using "return has no ClearText form".
+      Set dead to halt using "return has no Scheda form".
     Set em to emit node from using toks and arg_pos and state and 0.
     Set text to em["text"].
     Set pre to em["pre"].
@@ -645,7 +645,7 @@ To emit tail seq from:
     Set term_t to terminates block using toks and then_pos.
     Set tt to conjunction using term_t and true.
     If negate using tt:
-      Set dead to halt using "If whose branch returns on some paths only has no single-exit ClearText form".
+      Set dead to halt using "If whose branch returns on some paths only has no single-exit Scheda form".
     Set em_c to emit node from using toks and cond_pos and state and 0.
     Set cond_text to em_c["text"].
     Set cpre to em_c["pre"].
@@ -810,7 +810,7 @@ To emit function text:
     Set cm_mode to 1.
   Set ret_bad to ret_ct is equal to "unsupported".
   If ret_bad:
-    Set dead to halt using "ClearText target cannot carry return type".
+    Set dead to halt using "Scheda target cannot carry return type".
   Set header_name to ct name using name.
   Set h1 to text together using "To " and header_name.
   Set header_line to text together using h1 and ":".
@@ -853,7 +853,7 @@ To emit function text:
           Set pct to "object".
       Set pbad to pct is equal to "unsupported".
       If pbad:
-        Set dead to halt using "ClearText target cannot carry parameter type".
+        Set dead to halt using "Scheda target cannot carry parameter type".
       Set a to text together using "  expect " and pname.
       Set b to text together using a and " as ".
       Set c to text together using b and pct.

@@ -421,7 +421,7 @@ To emit node from:
         return {"pre": pre_bp1, "text": bp_text, "next": after_bp, "level": 99}.
       Set ptr_bad to ptr bin bad using toks and lpos_g and atom.
       If ptr_bad:
-        Set dead to halt using "pointer address comparison has no ClearText form".
+        Set dead to halt using "pointer address comparison has no Scheda form".
     Set rev_fn to "".
     If atom is equal to "!=":
       Set rev_fn to "differs".
@@ -515,7 +515,7 @@ To emit node from:
     Set lvl to level of operator using atom.
     Set no_phrase to lvl is equal to 99.
     If no_phrase:
-      Set dead to halt using "operator has no ClearText phrase".
+      Set dead to halt using "operator has no Scheda phrase".
     Set left_pos to pos plus 4.
     Set left to emit operand from using toks and left_pos and state and lvl.
     Set lnext to left["next"].
@@ -600,7 +600,7 @@ To emit node from:
       Set cnt to integer value using ntxt.
       Set too_big to cnt is greater than 256.
       If too_big:
-        Set dead to halt using "array zero too large for a ClearText literal".
+        Set dead to halt using "array zero too large for a Scheda literal".
       Set dflt to "0".
       If base is equal to "boolean":
         Set dflt to "false".
@@ -661,7 +661,7 @@ To emit node from:
       Set zz1 to text together using "{" and zparts.
       Set ztext to text together using zz1 and "}".
       return {"pre": "", "text": ztext, "next": znext, "level": 99}.
-    Set dead to halt using "no ClearText zero for type".
+    Set dead to halt using "no Scheda zero for type".
   Set is_cast to kind is equal to "cast".
   If is_cast:
     Set opos to pos plus 3.
@@ -683,7 +683,7 @@ To emit node from:
     If typ is equal to "unknown":
       Set cast_bad to true.
     If cast_bad:
-      Set dead to halt using "casts to type have no ClearText form".
+      Set dead to halt using "casts to type have no Scheda form".
     Set op_r to arg from using toks and opos and state.
     Set pre0 to op_r["pre"].
     Set a0 to op_r["text"].
@@ -769,7 +769,7 @@ To emit node from:
       Set hrw2 to hoist text using sw3 and state.
       Set pre_c to join lines using pre_c and hrw2["pre"].
       return {"pre": pre_c, "text": hrw2["text"], "next": after_c, "level": 99}.
-    Set dead to halt using "casts have no ClearText form".
+    Set dead to halt using "casts have no Scheda form".
   Set is_cast to kind is equal to "cast".
   If is_cast:
     Set opos to pos plus 3.
@@ -791,7 +791,7 @@ To emit node from:
     If typ is equal to "unknown":
       Set cast_bad to true.
     If cast_bad:
-      Set dead to halt using "casts to type have no ClearText form".
+      Set dead to halt using "casts to type have no Scheda form".
     Set op_r to arg from using toks and opos and state.
     Set pre0 to op_r["pre"].
     Set a0 to op_r["text"].
@@ -877,7 +877,7 @@ To emit node from:
       Set hrw2 to hoist text using sw3 and state.
       Set pre_c to join lines using pre_c and hrw2["pre"].
       return {"pre": pre_c, "text": hrw2["text"], "next": after_c, "level": 99}.
-    Set dead to halt using "casts have no ClearText form".
+    Set dead to halt using "casts have no Scheda form".
   Set is_un to kind is equal to "un".
   If is_un:
     Set opos to pos plus 4.
@@ -932,7 +932,7 @@ To emit node from:
         Set pre1 to join lines using pre1 and hr1["pre"].
         Set result_text to hr1["text"].
     If result_text is equal to "":
-      Set dead to halt using "unary operator has no ClearText form".
+      Set dead to halt using "unary operator has no Scheda form".
     Set after_u to ores["next"] plus 1.
     return {"pre": pre1, "text": result_text, "next": after_u, "level": 99}.
   Set is_addr to kind is equal to "addr".
@@ -950,7 +950,7 @@ To emit node from:
         Set is_cell_a to map has using cmap_a and aname.
       If is_cell_a:
         return {"pre": "", "text": aname, "next": a_next, "level": 99}.
-      Set dead to halt using "address-of a non-cell has no ClearText form".
+      Set dead to halt using "address-of a non-cell has no Scheda form".
     return {"pre": "", "text": "1", "next": a_next, "level": 99}.
   Set is_deref to kind is equal to "deref".
   If is_deref:
@@ -964,7 +964,7 @@ To emit node from:
     Set cpos to pos plus 3.
     Set is_ok_cond to is bool node using toks and cpos.
     If negate using is_ok_cond:
-      Set dead to halt using "ClearText If requires a boolean condition".
+      Set dead to halt using "Scheda If requires a boolean condition".
     Set cnode to emit node from using toks and cpos and state and 0.
     Set cond_text to cnode["text"].
     Set tpos to cnode["next"].
@@ -1015,7 +1015,7 @@ To emit node from:
     Set pre_all to join lines using cnode["pre"] and block.
     Set after_t to enode["next"] plus 1.
     return {"pre": pre_all, "text": tmpname, "next": after_t, "level": 99}.
-  Set dead to halt using "ClearText target cannot express node".
+  Set dead to halt using "Scheda target cannot express node".
   return {"pre": "", "text": "", "next": pos, "level": 99}.
 
 To emit operand from:

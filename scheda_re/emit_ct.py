@@ -1,12 +1,12 @@
-"""Emit ClearText (.ct, Standard dialect) from the rebased IR — the RE target language.
+"""Emit Scheda (.ct, Standard dialect) from the rebased IR — the RE target language.
 
-ClearText is narrower than C, so this emitter *only* writes constructs the dialect can say
+Scheda is narrower than C, so this emitter *only* writes constructs the dialect can say
 without changing the program, and refuses the rest with `UnsafeConstruct`:
 
-  types   signed C integers (int8..int64) -> `integer` (ClearText integers are unbounded;
+  types   signed C integers (int8..int64) -> `integer` (Scheda integers are unbounded;
           the original C width is recorded by the caller, not expressible in the source)
           float64 -> `number`; boolean -> `boolean`; string -> `string`
-  ops     `+ - *` on numbers, `/` only on floats (ClearText `/` is float division),
+  ops     `+ - *` on numbers, `/` only on floats (Scheda `/` is float division),
           `==`, `>`, `<` (phrases `is equal to`, `is greater than`, `is less than`)
   stmts   `Set x to e.`, `return e.`, `If c:` / `Otherwise:`
 
@@ -22,15 +22,15 @@ without changing the program, and refuses the rest with `UnsafeConstruct`:
            (`integer from number`, `number from integer`, `integer from boolean`, wrap signed/unsigned);
            pointer/array/struct casts are refused.
   refused  arrays, structs, pointers,
-           `while`/`for`/`do` (ClearText has only Repeat-for-each), `break`/`continue`,
+           `while`/`for`/`do` (Scheda has only Repeat-for-each), `break`/`continue`,
            ternary, zero-arg calls.
 
-Precedence: ClearText has no parentheses. Its precedence is comparison < `+ -` < `* /`, left
+Precedence: Scheda has no parentheses. Its precedence is comparison < `+ -` < `* /`, left
 associative. Where a C tree needs parentheses the emitter hoists the subexpression into a
 `Set tmp_N to ...` statement, so the value order is the C order without a paren.
 
 Synthetic always-true `If 1:` blocks produced by the front-end's lowering (switch, blocks)
-are flattened; every other integer condition is refused because ClearText requires a boolean.
+are flattened; every other integer condition is refused because Scheda requires a boolean.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ _PHRASE = {
     "+": " plus ", "-": " minus ", "*": " times ", "/": " divided by ",
     "==": " is equal to ", ">": " is greater than ", "<": " is less than ",
 }
-# Operators ClearText core lacks phrases for, lowered through the reverse library.
+# Operators Scheda core lacks phrases for, lowered through the reverse library.
 _REVERSE_BIN = {
     "!=": "differs", "<=": "at most", ">=": "at least",
     "&&": "conjunction", "||": "disjunction",
@@ -63,7 +63,7 @@ _WORD = __import__("re").compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def ct_name(identifier: str) -> str:
-    """C identifier -> ClearText word phrase (ClearText python_name turns spaces back to _)."""
+    """C identifier -> Scheda word phrase (Scheda python_name turns spaces back to _)."""
     words = identifier.split("_")
     if all(_WORD.match(w) for w in words):
         return " ".join(words)
@@ -84,7 +84,7 @@ def ct_type(resolved: str) -> str:
         return "object"
     if resolved.endswith("*"):
         return "integer"
-    raise UnsafeConstruct(f"ClearText target cannot carry type {resolved!r}")
+    raise UnsafeConstruct(f"Scheda target cannot carry type {resolved!r}")
 
 
 def _walk_nodes(node):
@@ -200,7 +200,7 @@ class _CtEmitter:
         if isinstance(node, (IRBinary, REBinary)):
             lvl = _LEVEL.get(node.operator)
             if lvl is None:
-                raise UnsafeConstruct(f"operator {node.operator!r} is not ClearText")
+                raise UnsafeConstruct(f"operator {node.operator!r} is not Scheda")
             if lvl < need:
                 return self._hoist(node)
         return self.expr(node, need)
@@ -225,7 +225,7 @@ class _CtEmitter:
                     and e.operand.name in self.cells):
                 return e.operand.name
             if self.cell_mode:
-                raise UnsafeConstruct("address-of a non-cell has no ClearText form")
+                raise UnsafeConstruct("address-of a non-cell has no Scheda form")
             return "1"
         if isinstance(e, REDeref):
             p = self._simple(e.pointer)
@@ -258,13 +258,13 @@ class _CtEmitter:
                 zero = "0.0" if rt.startswith("float") else "0"
                 tmp = self._hoist_text(f"{zero} minus {a}")
                 return self._wrap_uint(e, tmp)
-            raise UnsafeConstruct(f"unary {e.operator!r} has no ClearText form")
+            raise UnsafeConstruct(f"unary {e.operator!r} has no Scheda form")
         if isinstance(e, RECast):
             rt = getattr(e, "resolved_type", "")
             ot = getattr(e.operand, "resolved_type", "")
             if ("*" in rt or "[" in rt or rt.startswith("struct ")
                     or rt in ("", "unknown")):
-                raise UnsafeConstruct(f"casts to {rt!r} have no ClearText form")
+                raise UnsafeConstruct(f"casts to {rt!r} have no Scheda form")
             a = self._simple(e.operand)
             if rt == ot:
                 return a
@@ -290,7 +290,7 @@ class _CtEmitter:
                 elif ot in ("boolean", "bool"):
                     a = self._hoist_text(f"integer from boolean using {a}")
                 return self._hoist_text(f"wrap signed using {a} and {rt[3:]}")
-            raise UnsafeConstruct(f"casts to {rt!r} have no ClearText form")
+            raise UnsafeConstruct(f"casts to {rt!r} have no Scheda form")
         if isinstance(e, IRPropertyAccess):
             coll = self._simple(e.collection)
             return f'{coll}["{e.property_name}"]'
@@ -313,7 +313,7 @@ class _CtEmitter:
                 except ValueError:
                     raise UnsafeConstruct(f"unsized array zero {rt!r}")
                 if n > 256:
-                    raise UnsafeConstruct("array zero too large for a ClearText literal")
+                    raise UnsafeConstruct("array zero too large for a Scheda literal")
                 if base in ("boolean", "bool"):
                     d = "false"
                 elif base.startswith("float"):
@@ -339,7 +339,7 @@ class _CtEmitter:
                         d = "0"
                     parts.append(f'"{fname}": {d}')
                 return "{" + ", ".join(parts) + "}"
-            raise UnsafeConstruct(f"no ClearText zero for {rt!r}")
+            raise UnsafeConstruct(f"no Scheda zero for {rt!r}")
         if isinstance(e, RECall):
             if not e.args:
                 return ct_name(e.name)
@@ -367,7 +367,7 @@ class _CtEmitter:
                         return tmp
                     return self._hoist_text(f"negate using {tmp}")
                 if pl and pr and not (_is_zero(e.left) or _is_zero(e.right)):
-                    raise UnsafeConstruct("pointer address comparison has no ClearText form")
+                    raise UnsafeConstruct("pointer address comparison has no Scheda form")
             if op in ("&&", "||"):
                 self._reverse = True
                 a = self._bool_simple(e.left)
@@ -392,7 +392,7 @@ class _CtEmitter:
                     tmp = self._hoist_text(f"integer divide using {a} and {b}")
                     return self._wrap_uint(e, tmp)
             if op not in _PHRASE:
-                raise UnsafeConstruct(f"operator {op!r} has no ClearText phrase")
+                raise UnsafeConstruct(f"operator {op!r} has no Scheda phrase")
             lvl = _LEVEL[op]
             if lvl < need:
                 return self._hoist(e)
@@ -402,7 +402,7 @@ class _CtEmitter:
             if getattr(e, "resolved_type", "").startswith("uint"):
                 return self._wrap_uint(e, self._hoist_text(text))
             return text
-        raise UnsafeConstruct(f"ClearText target cannot express {type(e).__name__}")
+        raise UnsafeConstruct(f"Scheda target cannot express {type(e).__name__}")
 
     # ----------------------------------------------------------------- statements
     def _ensure_boolean_condition(self, cond) -> str:
@@ -414,7 +414,7 @@ class _CtEmitter:
         t = getattr(cond, "resolved_type", "")
         if t in ("boolean", "bool"):
             return self.expr(cond, 0)
-        raise UnsafeConstruct("ClearText `If` requires a boolean condition")
+        raise UnsafeConstruct("Scheda `If` requires a boolean condition")
 
     def _emit_body(self, body: list, indent: int) -> None:
         for s in body:
@@ -472,7 +472,7 @@ class _CtEmitter:
             return
         if isinstance(s, IRReturn):
             if s.expression is None:
-                raise UnsafeConstruct("`return;` has no ClearText form (return needs a value)")
+                raise UnsafeConstruct("`return;` has no Scheda form (return needs a value)")
             val = self.expr(s.expression, 0)
             self.out.extend(self._pre)
             self.out.append(f"{pad}return {val}.")
@@ -578,10 +578,10 @@ class _CtEmitter:
             self._pre = []
             self.out.append(f"{pad}Set {coll} to put item using {coll} and {idx} and {val}.")
             return
-        raise UnsafeConstruct(f"ClearText target cannot express statement {type(s).__name__}")
+        raise UnsafeConstruct(f"Scheda target cannot express statement {type(s).__name__}")
 
     # ------------------------------------------------- single-exit normalisation
-    # ClearText requires a top-level `return` in every function body, so early returns
+    # Scheda requires a top-level `return` in every function body, so early returns
     # inside If branches are lowered to `Set result to ...` with one final `return result.`.
     def _has_return(self, stmts) -> bool:
         for s in stmts:
@@ -611,7 +611,7 @@ class _CtEmitter:
         for i, s in enumerate(stmts):
             if isinstance(s, IRReturn):
                 if s.expression is None:
-                    raise UnsafeConstruct("`return;` has no ClearText form (return needs a value)")
+                    raise UnsafeConstruct("`return;` has no Scheda form (return needs a value)")
                 self._indent, self._pre = indent, []
                 val = self.expr(s.expression, 0)
                 self.out.extend(self._pre)
@@ -628,13 +628,13 @@ class _CtEmitter:
                     continue
                 if not self._terminates(s.then_body):
                     raise UnsafeConstruct(
-                        "If whose branch returns on some paths only has no single-exit ClearText form")
+                        "If whose branch returns on some paths only has no single-exit Scheda form")
                 rest = list(stmts[i + 1:])
                 combined = list(s.otherwise_body) + rest
                 if combined and not self._terminates(combined):
                     raise UnsafeConstruct(
                         "If whose fallthrough continues after a returning branch has no "
-                        "single-exit ClearText form")
+                        "single-exit Scheda form")
                 self._indent, self._pre = indent, []
                 cond = self._ensure_boolean_condition(s.condition)
                 self.out.extend(self._pre)

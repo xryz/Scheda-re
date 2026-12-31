@@ -7,9 +7,9 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from cleartext_re import emit
-from cleartext_re.from_c import ParseError
-from cleartext_re.from_decompiler import normalize, parse_decompiled_function
+from scheda_re import emit
+from scheda_re.from_c import ParseError
+from scheda_re.from_decompiler import normalize, parse_decompiled_function
 from diff_harness import compare
 
 EX = os.path.join(ROOT, "examples")

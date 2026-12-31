@@ -1,6 +1,6 @@
-"""ClearText-RE IR — the ClearText core IR envelope, extended for reverse engineering.
+"""Scheda-RE IR — the Scheda core IR envelope, extended for reverse engineering.
 
-Rebased 2026-12-16 on the core's own IR: `cleartext.ir` @ 96c7136.
+Rebased 2026-12-16 on the core's own IR: `scheda.ir` @ 96c7136.
 
 Reused from the core (imported, not redefined):
   * `IRNode` — every node carries `span: SourceSpan` and `node_id: str`;
@@ -9,7 +9,7 @@ Reused from the core (imported, not redefined):
     `IRFunction`, `IRParameter`, `IRReturn`, `IRIf`, `IRInteger`, `IRFloat`, `IRBoolean`,
     `IRReference`, `IRBinary` (only for operators whose meaning is the same);
   * the serialization envelope `{"kind", "node_id", "span": {line, column, length}}`
-    (core `cleartext.ir.serialize_program`).
+    (core `scheda.ir.serialize_program`).
 
 Three things the core IR cannot carry, and which therefore are RE **extension nodes** in the
 same envelope — never coerced into a core node that would change the program:
@@ -18,7 +18,7 @@ same envelope — never coerced into a core node that would change the program:
      `int32` to Python's arbitrary precision is a different program. Widths travel as
      `resolved_type` strings outside the core's vocabulary (`int32`, `uint32`, `float32` …)
      — the core's own `"integer"` is never used for a width-bearing integer.
-  2. **C operators whose meaning differs from the core's.** `cleartext.typesys` defines `/`
+  2. **C operators whose meaning differs from the core's.** `scheda.typesys` defines `/`
      as float division; C `/` on integers truncates toward zero. `%` is C's remainder.
      Bitwise/shift/logical/comparison operators are outside the core's `IRBinary` literal.
      Those become `REBinary` / `REUnary` (same fields, its own kind).
@@ -35,7 +35,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ._core import IRNode, SourceSpan
-from cleartext.ir import (  # noqa: E402  (path bootstrap happens in ._core)
+from scheda.ir import (  # noqa: E402  (path bootstrap happens in ._core)
     IRBinary,
     IRBoolean,
     IRFloat,
@@ -267,7 +267,7 @@ class REReference(IRNode):
 
 @dataclass(frozen=True)
 class RECall(IRNode):
-    """A call to a C function with no ClearText library target to resolve."""
+    """A call to a C function with no Scheda library target to resolve."""
 
     name: str
     args: list["REExpression"] = field(default_factory=list)
@@ -413,7 +413,7 @@ def _base(node: IRNode, kind: str) -> dict:
 
 
 def serialize_function(fn: IRFunction) -> dict:
-    """Serialize to the core's IR dict shape (`cleartext.ir.serialize_program`)."""
+    """Serialize to the core's IR dict shape (`scheda.ir.serialize_program`)."""
     payload = _base(fn, "function")
     payload["source_name"] = fn.source_name
     payload["symbol_name"] = fn.symbol_name

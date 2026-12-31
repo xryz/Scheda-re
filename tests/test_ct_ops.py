@@ -7,7 +7,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from cleartext_re import emit, parse_function  # noqa: E402
+from scheda_re import emit, parse_function  # noqa: E402
 
 
 def compile_ct(src: str) -> str:
@@ -15,8 +15,8 @@ def compile_ct(src: str) -> str:
         p = os.path.join(td, "p.ct")
         with open(p, "w") as fh:
             fh.write(src)
-        env = dict(os.environ, PYTHONPATH="/opt/cleartext-core/src")
-        r = subprocess.run([sys.executable, "-m", "cleartext.cli", "compile", p, "--stdout"],
+        env = dict(os.environ, PYTHONPATH="/opt/scheda-core/src")
+        r = subprocess.run([sys.executable, "-m", "scheda.cli", "compile", p, "--stdout"],
                            capture_output=True, text=True, env=env)
         if r.returncode != 0:
             raise RuntimeError(r.stdout + r.stderr + "\n---\n" + src)
@@ -183,7 +183,7 @@ class CtOps(unittest.TestCase):
         ns0 = {}
         exec(compile(compile_ct(combo0), "<zero>", "exec"), ns0)
         self.assertEqual((ns0["answer"](), ns0["use"]()), (42, 43))
-        from cleartext_re import parse_python_function
+        from scheda_re import parse_python_function
         pa = parse_python_function("def panswer() -> int:\n    return 5\n")
         pu = parse_python_function("def puse() -> int:\n    return panswer() * 2\n",
                                    known_functions={"panswer": "int32"})
@@ -233,7 +233,7 @@ class CtOps(unittest.TestCase):
         self.assertEqual(cell4, {"v": 17})
 
     def test_python_boolops(self):
-        from cleartext_re import parse_python_function
+        from scheda_re import parse_python_function
         src = ("def pick(a: int, b: int) -> int:\n"
                "    if a <= b and not a == 0:\n        return 1\n    return 0\n")
         fn = parse_python_function(src)

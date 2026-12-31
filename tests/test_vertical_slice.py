@@ -1,15 +1,15 @@
 """The vertical slice: C -> core-envelope IR -> python, executed and checked.
 
-Also pins the rebase: lifted nodes ARE the core's `cleartext.ir` nodes where the core's
+Also pins the rebase: lifted nodes ARE the core's `scheda.ir` nodes where the core's
 meaning is exact, and RE extension nodes only where it is not.
 """
 import json
 import sys
 import unittest
 
-sys.path.insert(0, "/opt/cleartext-re")
-from cleartext_re import emit, parse_function, serialize_function
-from cleartext_re.ir import (
+sys.path.insert(0, "/opt/scheda-re")
+from scheda_re import emit, parse_function, serialize_function
+from scheda_re.ir import (
     RERaw, REWhile, UnsafeConstruct, assign_node_ids,
     IRBinary, IRFunction, IRIf, IRReturn,
 )
@@ -50,7 +50,7 @@ class Slice(unittest.TestCase):
 
 class Rebase(unittest.TestCase):
     def test_nodes_are_core_nodes_where_exact(self):
-        import cleartext.ir as core
+        import scheda.ir as core
         fn = parse_function(ADD)
         self.assertIsInstance(fn, IRFunction)          # the core's class, not a copy
         self.assertIsInstance(fn, core.IRFunction)

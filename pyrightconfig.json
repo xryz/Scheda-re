@@ -1,4 +1,4 @@
 {
-  "extraPaths": ["/opt/cleartext-core/src"],
+  "extraPaths": ["/opt/scheda-core/src"],
   "pythonVersion": "3.11"
 }
